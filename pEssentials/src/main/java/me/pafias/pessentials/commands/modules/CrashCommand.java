@@ -20,8 +20,7 @@ public class CrashCommand extends ICommand {
     @Override
     public void commandHandler(CommandSender sender, Command command, String label, String[] args) {
         if (args.length < 1) {
-            sender.sendMessage(CC.t("&c/crash <player> [amount]"));
-            sender.sendMessage(CC.t("&6amount = the amount of times to execute. (default = 1). use a higher number if they have a good pc"));
+            sender.sendMessage(CC.t("&c/crash <player>"));
             return;
         }
         Player target = plugin.getServer().getPlayer(args[0]);
@@ -37,17 +36,9 @@ public class CrashCommand extends ICommand {
                 return;
             }
         }
-        int times;
-        if (args.length > 1) {
-            try {
-                times = Integer.parseInt(args[1]);
-            } catch (NumberFormatException ex) {
-                sender.sendMessage(CC.t("&cInvalid number"));
-                return;
-            }
-        } else times = 50;
         try {
-            crash(target, times);
+            final User targetUser = plugin.getSM().getUserManager().getUser(target);
+            targetUser.crash();
         } catch (IllegalStateException ex) {
             sender.sendMessage(CC.t("&cThis server version does not support this command!"));
             return;
@@ -60,12 +51,6 @@ public class CrashCommand extends ICommand {
         if (args.length == 1)
             return RandomUtils.tabCompletePlayers(sender, args[0]);
         else return Collections.emptyList();
-    }
-
-    private void crash(Player player, int times) {
-        User target = plugin.getSM().getUserManager().getUser(player);
-        for (int i = 0; i < times; i++)
-            target.crash();
     }
 
 }
