@@ -114,6 +114,10 @@ public class User implements Messageable {
     }
 
     public void setIdentity(PlayerProfile profile) {
+        setIdentity(profile, false);
+    }
+
+    public void setIdentity(PlayerProfile profile, boolean silent) {
         final String oldName = getName();
         if (profile == this.profile) {
             this.newIdentity = null;
@@ -124,7 +128,7 @@ public class User implements Messageable {
             this.newIdentity = profile;
             if (idTask != null)
                 idTask.cancel();
-            idTask = Tasks.runRepeatingSync(2, 40, () -> {
+            idTask = silent ? null : Tasks.runRepeatingSync(2, 40, () -> {
                 player.sendActionBar(CC.t("&aCurrently disguised."));
             });
         }

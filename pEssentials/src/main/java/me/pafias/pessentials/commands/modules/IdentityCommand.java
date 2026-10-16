@@ -19,7 +19,7 @@ import java.util.*;
 public class IdentityCommand extends ICommand {
 
     public IdentityCommand() {
-        super("identity", "essentials.identity", "Change your identity (disguise)", "/id <reset/<player>> [skin]", "id");
+        super("identity", "essentials.identity", "Change your identity (disguise)", "/id <reset/<player>> [skin] [-s]", "id");
         disallowKnownPlayers = getPlugin().getConfig().getBoolean("identity.disallow_known_players");
         nameBlacklist = new HashSet<>(getPlugin().getConfig().getStringList("identity.name_blacklist"));
     }
@@ -28,10 +28,13 @@ public class IdentityCommand extends ICommand {
     private final Set<String> nameBlacklist;
 
     @Override
-    public void commandHandler(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
+    public void commandHandler(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] rawArgs) {
+        final boolean silent = Arrays.stream(rawArgs).anyMatch(a -> a.equalsIgnoreCase("-s"));
+        final String[] args = Arrays.stream(rawArgs).filter(a -> !a.equalsIgnoreCase("-s")).toArray(String[]::new);
         if (args.length == 0) {
-            sender.sendMessage(CC.t("&c/" + label + " <reset/<name>> [skin]"));
+            sender.sendMessage(CC.t("&c/" + label + " <reset/<name>> [skin] [-s]"));
             sender.sendMessage(CC.t("&6[skin] = the player whose skin you want to have"));
+            sender.sendMessage(CC.t("&6[-s] = silent, no messages or actionbar"));
             return;
         }
         if (!(sender instanceof Player player)) {
@@ -42,27 +45,27 @@ public class IdentityCommand extends ICommand {
         final User user = plugin.getSM().getUserManager().getUser(player.getUniqueId());
         if (args[0].equalsIgnoreCase("reset") || (args[0].equalsIgnoreCase(user.getOriginalGameProfile().getName()) && !hasSkin)) {
             if (!user.hasIdentity()) {
-                sender.sendMessage(CC.t("&cYou are already yourself"));
+                send(sender, silent, CC.t("&cYou are already yourself"));
                 return;
             }
-            user.setIdentity(user.getOriginalGameProfile());
-            sender.sendMessage(CC.t("&aIdentity restored."));
+            user.setIdentity(user.getOriginalGameProfile(), silent);
+            send(sender, silent, CC.t("&aIdentity restored."));
         } else {
             final String name = args[0];
             if (name.length() > 16) {
-                sender.sendMessage(CC.t("&cName cannot be longer than 16 characters."));
+                send(sender, silent, CC.t("&cName cannot be longer than 16 characters."));
                 return;
             }
             if (RandomUtils.containsIgnoreCase(nameBlacklist, name)) {
-                sender.sendMessage(CC.t("&cYou cannot use that name."));
+                send(sender, silent, CC.t("&cYou cannot use that name."));
                 return;
             }
-            sender.sendMessage(CC.t("&aProcessing..."));
+            send(sender, silent, CC.t("&aProcessing..."));
             Tasks.runAsync(() -> {
                 if (disallowKnownPlayers) {
                     final OfflinePlayer offlinePlayer = Bukkit.getOfflinePlayer(name);
                     if ((offlinePlayer.isOnline() || offlinePlayer.hasPlayedBefore()) && !offlinePlayer.equals(player)) {
-                        sender.sendMessage(CC.t("&cYou cannot use this name."));
+                        send(sender, silent, CC.t("&cYou cannot use this name."));
                         return;
                     }
                 }
@@ -70,7 +73,7 @@ public class IdentityCommand extends ICommand {
                 if (hasSkin)
                     skin = args[1];
                 if (skin.length() > 16) {
-                    sender.sendMessage(CC.t("&cName of skin player cannot be longer than 16 characters."));
+                    send(sender, silent, CC.t("&cName of skin player cannot be longer than 16 characters."));
                     return;
                 }
                 try {
@@ -91,14 +94,19 @@ public class IdentityCommand extends ICommand {
                             .build();
 
                     Tasks.runSync(() -> {
-                        user.setIdentity(profile);
-                        sender.sendMessage(CC.t("&aIdentity changed."));
+                        user.setIdentity(profile, silent);
+                        send(sender, silent, CC.t("&aIdentity changed."));
                     });
                 } catch (Exception ex) {
-                    sender.sendMessage(CC.t("&cSomething went wrong. &oDoes that player exist?"));
+                    send(sender, silent, CC.t("&cSomething went wrong. &oDoes that player exist?"));
                 }
             });
         }
+    }
+
+    private void send(CommandSender sender, boolean silent, String message) {
+        if (!silent)
+            sender.sendMessage(message);
     }
 
     @Override
