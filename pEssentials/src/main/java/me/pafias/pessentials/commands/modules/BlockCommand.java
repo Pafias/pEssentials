@@ -13,7 +13,7 @@ import java.util.*;
 public class BlockCommand extends ICommand {
 
     public BlockCommand() {
-        super("block", "essentials.block", "Block (or unblock) someone to not see messages from them", "/block <player>", "ignore");
+        super("block", "essentials.block", "Block (or unblock) someone, they will be told they cannot message you", "/block <player>");
     }
 
     @Override

@@ -58,6 +58,10 @@ public class User implements Messageable {
     private static final NamespacedKey BLOCKING_KEY =
             new NamespacedKey(pEssentials.get(), "blocking");
 
+    private final Set<UUID> ignoring = new HashSet<>();
+    private static final NamespacedKey IGNORING_KEY =
+            new NamespacedKey(pEssentials.get(), "ignoring");
+
     @Getter
     @Setter
     private boolean spyingDms;
@@ -68,11 +72,8 @@ public class User implements Messageable {
 
         dataContainer = player.getPersistentDataContainer();
 
-        String blockingData = dataContainer.getOrDefault(BLOCKING_KEY, PersistentDataType.STRING, "");
-        if (!blockingData.isBlank()) {
-            for (String blocked : blockingData.split(","))
-                blocking.add(UUID.fromString(blocked));
-        }
+        loadUUIDs(BLOCKING_KEY, blocking);
+        loadUUIDs(IGNORING_KEY, ignoring);
 
         profile = player.getPlayerProfile();
     }
@@ -99,6 +100,12 @@ public class User implements Messageable {
     public boolean isBlockingPMsFrom(Messageable sender) {
         if (!(sender instanceof User user)) return false;
         return blocking.contains(user.getUUID());
+    }
+
+    @Override
+    public boolean isIgnoringPMsFrom(Messageable sender) {
+        if (!(sender instanceof User user)) return false;
+        return ignoring.contains(user.getUUID());
     }
 
     public String getRealName() {
@@ -178,6 +185,11 @@ public class User implements Messageable {
     }
 
     @Override
+    public boolean canBypassIgnore() {
+        return player.hasPermission("essentials.ignore.bypass");
+    }
+
+    @Override
     public boolean canBypassMsgtoggle() {
         return player.hasPermission("essentials.msgtoggle.bypass");
     }
@@ -193,33 +205,55 @@ public class User implements Messageable {
     }
 
     public void addBlocking(UUID uuid) {
+        // Blocking and ignoring are mutually exclusive
+        ignoring.remove(uuid);
+        saveUUIDs(IGNORING_KEY, ignoring);
         blocking.add(uuid);
-
-        final StringBuilder sb = new StringBuilder();
-        for (final UUID id : blocking) {
-            if (sb.length() > 0) sb.append(",");
-            sb.append(id);
-        }
-        final String blockingData = sb.toString();
-
-        dataContainer.set(BLOCKING_KEY, PersistentDataType.STRING, blockingData);
+        saveUUIDs(BLOCKING_KEY, blocking);
     }
 
     public void removeBlocking(UUID uuid) {
         blocking.remove(uuid);
+        saveUUIDs(BLOCKING_KEY, blocking);
+    }
 
-        if (!blocking.isEmpty()) {
-            final StringBuilder sb = new StringBuilder();
-            for (final UUID id : blocking) {
-                if (sb.length() > 0) sb.append(",");
-                sb.append(id);
-            }
-            final String blockingData = sb.toString();
+    @Unmodifiable
+    public Set<UUID> getIgnoring() {
+        return ignoring;
+    }
 
-            dataContainer.set(BLOCKING_KEY, PersistentDataType.STRING, blockingData);
-        } else {
-            dataContainer.remove(BLOCKING_KEY);
+    public void addIgnoring(UUID uuid) {
+        // Blocking and ignoring are mutually exclusive
+        blocking.remove(uuid);
+        saveUUIDs(BLOCKING_KEY, blocking);
+        ignoring.add(uuid);
+        saveUUIDs(IGNORING_KEY, ignoring);
+    }
+
+    public void removeIgnoring(UUID uuid) {
+        ignoring.remove(uuid);
+        saveUUIDs(IGNORING_KEY, ignoring);
+    }
+
+    private void loadUUIDs(NamespacedKey key, Set<UUID> set) {
+        final String data = dataContainer.getOrDefault(key, PersistentDataType.STRING, "");
+        if (!data.isBlank()) {
+            for (String id : data.split(","))
+                set.add(UUID.fromString(id));
         }
+    }
+
+    private void saveUUIDs(NamespacedKey key, Set<UUID> set) {
+        if (set.isEmpty()) {
+            dataContainer.remove(key);
+            return;
+        }
+        final StringBuilder sb = new StringBuilder();
+        for (final UUID id : set) {
+            if (sb.length() > 0) sb.append(",");
+            sb.append(id);
+        }
+        dataContainer.set(key, PersistentDataType.STRING, sb.toString());
     }
 
 }

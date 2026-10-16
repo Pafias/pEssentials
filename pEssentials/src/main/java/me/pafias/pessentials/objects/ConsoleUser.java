@@ -32,7 +32,17 @@ public class ConsoleUser implements Messageable {
     }
 
     @Override
+    public boolean isIgnoringPMsFrom(Messageable sender) {
+        return false;
+    }
+
+    @Override
     public boolean canBypassBlock() {
+        return true;
+    }
+
+    @Override
+    public boolean canBypassIgnore() {
         return true;
     }
 

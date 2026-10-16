@@ -10,8 +10,10 @@ public interface Messageable {
 
     boolean isBlockingPMs();
     boolean isBlockingPMsFrom(Messageable sender);
+    boolean isIgnoringPMsFrom(Messageable sender);
 
     boolean canBypassBlock();
+    boolean canBypassIgnore();
     boolean canBypassMsgtoggle();
 
     boolean canColorize();

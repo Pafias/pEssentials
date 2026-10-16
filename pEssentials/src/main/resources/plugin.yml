@@ -84,7 +84,7 @@ commands:
   lightning:
     aliases: [ strike ]
   block:
-    aliases: [ ignore ]
+  ignore:
   size:
     aliases: [ scale ]
   reach:
@@ -115,6 +115,12 @@ permissions:
     default: op
   essentials.block:
     default: true
+  essentials.block.bypass:
+    default: op
+  essentials.ignore:
+    default: true
+  essentials.ignore.bypass:
+    default: op
   essentials.gamemode.others:
     default: op
     children:

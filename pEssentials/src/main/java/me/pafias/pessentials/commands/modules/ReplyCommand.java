@@ -47,12 +47,16 @@ public class ReplyCommand extends ICommand {
                 commandSender.sendMessage(CC.t("&cThat player has private messages turned off."));
                 return;
             }
+            if (target.isBlockingPMsFrom(sender) && !sender.canBypassBlock()) {
+                commandSender.sendMessage(CC.t("&cYou cannot message this player."));
+                return;
+            }
             final StringBuilder sb = new StringBuilder();
             for (String arg : args) sb.append(arg).append(" ");
             final String message = sb.toString();
             final boolean colorize = sender.canColorize();
 
-            if (!target.isBlockingPMsFrom(sender) || sender.canBypassBlock()) {
+            if (!target.isIgnoringPMsFrom(sender) || sender.canBypassIgnore()) {
                 final Component targetComponent = CC.a("&e[Tell] &c" + sender.getName() + "&6: ")
                         .append(colorize ? CC.a(message) : Component.text(message));
                 target.message(targetComponent);

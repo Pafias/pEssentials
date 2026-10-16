@@ -57,15 +57,19 @@ public class TellCommand extends ICommand {
                 commandSender.sendMessage(CC.t("&cThat player has private messages turned off."));
                 return;
             }
+            if (target.isBlockingPMsFrom(sender) && !sender.canBypassBlock()) {
+                commandSender.sendMessage(CC.t("&cYou cannot message this player."));
+                return;
+            }
             final StringBuilder sb = new StringBuilder();
             for (int i = 1; i < args.length; i++)
                 sb.append(args[i]).append(" ");
             final String message = sb.toString();
 
             boolean colorize = sender.canColorize();
-            boolean notBlocked = !target.isBlockingPMsFrom(sender) || sender.canBypassBlock();
+            boolean notIgnored = !target.isIgnoringPMsFrom(sender) || sender.canBypassIgnore();
 
-            if (notBlocked) {
+            if (notIgnored) {
                 final Component targetMessageComponent = CC.a("&e[Tell] &c" + sender.getName() + "&6: ")
                         .append(colorize ? CC.a(message) : Component.text(message));
                 target.message(targetMessageComponent);
@@ -75,7 +79,7 @@ public class TellCommand extends ICommand {
             sender.message(senderMessageComponent);
 
             msg.put(sender, target);
-            if (notBlocked)
+            if (notIgnored)
                 msg.put(target, sender);
 
             // SocialSpy
