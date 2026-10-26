@@ -12,6 +12,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
@@ -45,7 +46,19 @@ public class FreezeManager implements Listener {
         event.setTo(from);
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST)
+    // NORMAL, after the user is created at LOW
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        if (!frozen.contains(event.getPlayer().getUniqueId())) return;
+        final User user = plugin.getSM().getUserManager().getUser(event.getPlayer());
+        // Already frozen again if Redis restored them first
+        if (user == null || user.getFreezeTask() != null) return;
+        user.setFrozen(true);
+        event.getPlayer().sendMessage(LCC.t("&cYou are still frozen. Do not log out."));
+    }
+
+    // NORMAL, as the user is removed at HIGH
+    @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         final User user = plugin.getSM().getUserManager().getUser(event.getPlayer());
         if (user == null) return;
@@ -54,7 +67,8 @@ public class FreezeManager implements Listener {
             user.getFreezeTask().cancel();
         if (frozen.contains(user.getUUID())) {
             plugin.getServer().broadcastMessage(LCC.tf("&d&l%s &c&llogged out while frozen.", user.getName()));
-            helmetCache.remove(user.getUUID());
+            // Give their real helmet back before they're saved, the ice goes back on if they're frozen again when they rejoin
+            removeHelmet(event.getPlayer());
         }
     }
 
@@ -68,13 +82,22 @@ public class FreezeManager implements Listener {
         removeHelmet(player);
     }
 
-    private static final ItemStack ICE = new LegacyItemBuilder(Material.ICE)
-            .setName(LCC.t("&cFrozen"))
-            .addEnchant(Enchantment.BINDING_CURSE, 1)
-            .build();
+    private static final ItemStack ICE = createIce();
+
+    private static ItemStack createIce() {
+        final LegacyItemBuilder builder = new LegacyItemBuilder(Material.ICE).setName(LCC.t("&cFrozen"));
+        // Curse of binding is 1.11+
+        final Enchantment binding = Enchantment.getByName("BINDING_CURSE");
+        if (binding != null)
+            builder.addEnchant(binding, 1);
+        return builder.build();
+    }
 
     private void applyHelmet(Player player) {
-        helmetCache.put(player.getUniqueId(), player.getInventory().getHelmet());
+        final ItemStack current = player.getInventory().getHelmet();
+        // Already wearing the ice, so their real helmet is either cached already or gone. Caching the ice would put it right back on unfreeze
+        if (current != null && current.equals(ICE)) return;
+        helmetCache.put(player.getUniqueId(), current);
         player.getInventory().setHelmet(ICE);
     }
 
@@ -82,14 +105,14 @@ public class FreezeManager implements Listener {
         final ItemStack current = player.getInventory().getHelmet();
 
         if (current != null && current.equals(ICE)) {
-            final ItemStack cached = helmetCache.remove(player.getUniqueId());
-            if (cached != null)
-                player.getInventory().setHelmet(cached);
+            // Null when they had no helmet, which takes the ice off
+            player.getInventory().setHelmet(helmetCache.remove(player.getUniqueId()));
         }
     }
 
     public void shutdown() {
-        for (final UUID uuid : frozen) {
+        // A copy, as removeFrozen removes players from the set
+        for (final UUID uuid : new HashSet<>(frozen)) {
             final Player player = Bukkit.getPlayer(uuid);
             if (player != null)
                 removeFrozen(player);

@@ -2,6 +2,7 @@ package me.pafias.pessentials.commands.modules;
 
 import me.pafias.pessentials.commands.ICommand;
 import me.pafias.putils.CC;
+import org.bukkit.Location;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.ArmorStand;
@@ -104,7 +105,9 @@ public class ArmorstandCommand extends ICommand {
         if (player.isInsideVehicle() && player.getVehicle() instanceof ArmorStand as)
             return as;
 
-        final RayTraceResult raytrace = player.rayTraceEntities(ARMORSTAND_RESOLVE_RANGE, true);
+        // World#rayTraceEntities instead of Player#rayTraceEntities, which older servers don't have
+        final Location eye = player.getEyeLocation();
+        final RayTraceResult raytrace = player.getWorld().rayTraceEntities(eye, eye.getDirection(), ARMORSTAND_RESOLVE_RANGE, e -> e instanceof ArmorStand);
         if (raytrace != null) {
             final Entity traced = raytrace.getHitEntity();
             if (traced != null && traced instanceof ArmorStand as)

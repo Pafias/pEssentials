@@ -38,8 +38,6 @@ commands:
     aliases: [ tphere ]
   skull:
     aliases: [ playerhead ]
-  texturedskull:
-    aliases: [ texturedplayerhead ]
   back:
   top:
   day:
@@ -90,6 +88,16 @@ commands:
   reach:
     aliases: [ range ]
   socialspy:
+  endersee:
+    aliases: [ ec, enderchest ]
+  workbench:
+    aliases: [ wb, craft, craftingtable ]
+  anvil:
+  enchanttable:
+    aliases: [ enchantingtable, et ]
+  repair:
+    aliases: [ fix ]
+  afk:
 permissions:
   essentials.fly:
     default: op
@@ -105,6 +113,9 @@ permissions:
       essentials.ping: true
   essentials.ping:
     default: true
+  essentials.ping.bypass:
+    default: op
+    description: Permission to bypass the high ping kick
   essentials.tell:
     default: true
     children:
@@ -174,3 +185,24 @@ permissions:
   essentials.socialspy:
     default: op
     description: Toggle socialspy.
+  essentials.endersee:
+    default: op
+    description: Open your own ender chest.
+  essentials.endersee.others:
+    default: op
+    description: See and modify someone else's ender chest.
+    children:
+      essentials.endersee: true
+  essentials.repair:
+    default: op
+    description: Repair your own items.
+  essentials.repair.others:
+    default: op
+    description: Repair someone else's items.
+    children:
+      essentials.repair: true
+  essentials.item.others:
+    default: op
+    description: Give items to someone else.
+    children:
+      essentials.item: true

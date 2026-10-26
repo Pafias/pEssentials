@@ -1,6 +1,7 @@
 package me.pafias.pessentials;
 
 import me.pafias.pessentials.listeners.*;
+import me.pafias.pessentials.redis.PlayerStateListener;
 import me.pafias.pessentials.services.ServicesManager;
 import me.pafias.pessentials.tasks.AutoUpdaterTask;
 import me.pafias.putils.pUtils;
@@ -17,6 +18,7 @@ public final class pEssentials extends JavaPlugin {
     }
 
     private ServicesManager servicesManager;
+    private PlayerStateListener playerStateListener;
 
     public ServicesManager getSM() {
         return servicesManager;
@@ -52,6 +54,7 @@ public final class pEssentials extends JavaPlugin {
             if (!online.hasMetadata("NPC"))
                 servicesManager.getUserManager().addUser(online);
         }
+        playerStateListener.restoreOnline();
     }
 
     private void register() {
@@ -72,7 +75,10 @@ public final class pEssentials extends JavaPlugin {
         pm.registerEvents(new ChatListener(plugin, servicesManager.getUserManager()), plugin);
         pm.registerEvents(new PingListener(plugin), plugin);
         pm.registerEvents(new SitListener(), plugin);
-        pm.registerEvents(new BadPeopleListener(plugin), plugin);
+        final BadPeopleListener badPeopleListener = new BadPeopleListener(plugin);
+        pm.registerEvents(badPeopleListener, plugin);
+        playerStateListener = new PlayerStateListener(plugin, badPeopleListener);
+        pm.registerEvents(playerStateListener, plugin);
         pm.registerEvents(new DmListener(servicesManager.getUserManager()), plugin);
     }
 

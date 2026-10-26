@@ -15,7 +15,7 @@ import java.util.List;
 public class BlockCommand extends ICommand {
 
     public BlockCommand() {
-        super("block", "essentials.block", "Block (or unblock) someone to not see messages from them", "/block <player>", "ignore");
+        super("block", "essentials.block", "Block (or unblock) someone, they will be told they cannot message you", "/block <player>");
     }
 
     @Override
@@ -41,16 +41,16 @@ public class BlockCommand extends ICommand {
             }
         } else {
             final Player player = plugin.getServer().getPlayer(args[0]);
-            if (player == null) {
+            if (player == null || !((Player) sender).canSee(player)) {
                 sender.sendMessage(CC.t("&cPlayer not online!"));
                 return;
             }
             user = plugin.getSM().getUserManager().getUser((Player) sender);
             if (user.getBlocking().contains(player.getName())) {
-                user.getBlocking().remove(player.getName());
+                user.removeBlocking(player.getName());
                 sender.sendMessage(CC.t("&aYou have unblocked &f" + player.getName()));
             } else {
-                user.getBlocking().add(player.getName());
+                user.addBlocking(player.getName());
                 sender.sendMessage(CC.t("&aYou have blocked &f" + player.getName()));
             }
         }

@@ -6,6 +6,9 @@ import me.pafias.pessentials.objects.User;
 import me.pafias.pessentials.util.RandomUtils;
 import me.pafias.putils.CC;
 import me.pafias.putils.Tasks;
+import me.pafias.putils.args.ArgParser;
+import me.pafias.putils.args.Option;
+import me.pafias.putils.args.ParsedArgs;
 import me.pafias.putils.builders.PlayerProfileBuilder;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -18,6 +21,8 @@ import java.util.*;
 
 public class IdentityCommand extends ICommand {
 
+    private static final ArgParser PARSER = new ArgParser(Option.flag('s', "silent", "No messages or actionbar"));
+
     public IdentityCommand() {
         super("identity", "essentials.identity", "Change your identity (disguise)", "/id <reset/<player>> [skin] [-s]", "id");
         disallowKnownPlayers = getPlugin().getConfig().getBoolean("identity.disallow_known_players");
@@ -29,8 +34,9 @@ public class IdentityCommand extends ICommand {
 
     @Override
     public void commandHandler(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] rawArgs) {
-        final boolean silent = Arrays.stream(rawArgs).anyMatch(a -> a.equalsIgnoreCase("-s"));
-        final String[] args = Arrays.stream(rawArgs).filter(a -> !a.equalsIgnoreCase("-s")).toArray(String[]::new);
+        final ParsedArgs parsed = PARSER.parse(rawArgs);
+        final String[] args = parsed.toArray();
+        final boolean silent = parsed.has("silent");
         if (args.length == 0) {
             sender.sendMessage(CC.t("&c/" + label + " <reset/<name>> [skin] [-s]"));
             sender.sendMessage(CC.t("&6[skin] = the player whose skin you want to have"));
@@ -111,20 +117,22 @@ public class IdentityCommand extends ICommand {
 
     @Override
     public List<String> tabHandler(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length == 1) {
-            List<String> list = new ArrayList<>();
-            list.add("reset");
-            list.addAll(plugin.getServer().getOnlinePlayers()
-                    .stream()
-                    .filter(p -> ((Player) sender).canSee(p))
-                    .map(Player::getName)
-                    .filter(n -> n.toLowerCase().startsWith(args[0].toLowerCase()))
-                    .toList()
-            );
-            return list;
-        } else if (args.length == 2)
-            return RandomUtils.tabCompletePlayers(sender, args[1]);
-        else return Collections.emptyList();
+        return PARSER.complete(sender, args, (index, current) -> {
+            if (index == 0) {
+                List<String> list = new ArrayList<>();
+                list.add("reset");
+                list.addAll(plugin.getServer().getOnlinePlayers()
+                        .stream()
+                        .filter(p -> ((Player) sender).canSee(p))
+                        .map(Player::getName)
+                        .filter(n -> n.toLowerCase().startsWith(current.toLowerCase()))
+                        .toList()
+                );
+                return list;
+            } else if (index == 1)
+                return RandomUtils.tabCompletePlayers(sender, current);
+            else return Collections.emptyList();
+        });
     }
 
 }

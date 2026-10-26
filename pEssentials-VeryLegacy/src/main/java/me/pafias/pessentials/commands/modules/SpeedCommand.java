@@ -2,6 +2,8 @@ package me.pafias.pessentials.commands.modules;
 
 import me.pafias.pessentials.commands.ICommand;
 import me.pafias.pessentials.util.CC;
+import me.pafias.pessentials.util.RandomUtils;
+import me.pafias.pessentials.util.Flags;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -12,11 +14,13 @@ import java.util.List;
 public class SpeedCommand extends ICommand {
 
     public SpeedCommand() {
-        super("speed", "essentials.speed", "Change walk/fly speed", "/speed <multiplier>/reset [player]");
+        super("speed", "essentials.speed", "Change walk/fly speed", "/speed <multiplier>/reset [player] [-s]");
     }
 
     @Override
-    public void commandHandler(CommandSender sender, Command command, String label, String[] args) {
+    public void commandHandler(CommandSender sender, Command command, String label, String[] rawArgs) {
+        final Flags flags = Flags.parse(rawArgs);
+        final String[] args = flags.args();
         if (args.length == 0) {
             if (!(sender instanceof Player)) {
                 sender.sendMessage(CC.t("&cOnly players!"));
@@ -47,7 +51,7 @@ public class SpeedCommand extends ICommand {
         } else {
             if (sender.hasPermission("essentials.speed.others")) {
                 final Player target = plugin.getServer().getPlayer(args[1]);
-                if (target == null) {
+                if (target == null || !RandomUtils.canSee(sender, target)) {
                     sender.sendMessage(CC.t("&cPlayer not found!"));
                     return;
                 }
@@ -59,11 +63,13 @@ public class SpeedCommand extends ICommand {
                     speed = getMoveSpeed(args[0]);
                 if (flying) {
                     target.setFlySpeed(getRealMoveSpeed(speed, flying));
-                    target.sendMessage(CC.t("&6Your fly speed multiplier is now &7" + speed));
+                    if (!flags.has("s", "silent"))
+                        target.sendMessage(CC.t("&6Your fly speed multiplier is now &7" + speed));
                     sender.sendMessage(CC.t("&6Changed players' fly speed multiplier to &7" + speed));
                 } else {
                     target.setWalkSpeed(getRealMoveSpeed(speed, flying));
-                    target.sendMessage(CC.t("&6Your walk speed multiplier is now &7" + speed));
+                    if (!flags.has("s", "silent"))
+                        target.sendMessage(CC.t("&6Your walk speed multiplier is now &7" + speed));
                     sender.sendMessage(CC.t("&6Changed players' walk speed multiplier to &7" + speed));
                 }
             }

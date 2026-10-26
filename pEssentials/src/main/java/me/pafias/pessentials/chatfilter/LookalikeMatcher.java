@@ -1,0 +1,81 @@
+package me.pafias.pessentials.chatfilter;
+
+import java.util.List;
+import java.util.Map;
+
+final class LookalikeMatcher {
+
+    // What people type in place of a letter to get past the filter, like the l in "nlgger".
+    // This only goes one way: a y in a message can stand in for the i in a blacklisted word, but the blacklisted word
+    // itself is never rewritten, so "tranny" doesn't turn into "trani" and match "constraining".
+    // Every entry still lets more normal words through to the matcher, so check new ones against a dictionary
+    private static final Map<Character, List<String>> LOOKALIKES = Map.of(
+            'i', List.of("l", "y", "j"),
+            'g', List.of("q"),
+            'm', List.of("rn"),
+            'w', List.of("vv"),
+            'd', List.of("cl"),
+            'u', List.of("v"),
+            'v', List.of("u"),
+            's', List.of("z"),
+            'f', List.of("ph")
+    );
+
+    private LookalikeMatcher() {
+    }
+
+    static boolean contains(String input, String word, int strayLetters) {
+        for (int start = 0; start < input.length(); start++) {
+            if (matchFrom(input, start, word, 0, strayLetters, false)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean matchesWhole(String input, String word, int strayLetters) {
+        return matchFrom(input, 0, word, 0, strayLetters, true);
+    }
+
+    private static boolean matchFrom(String input, int inputIndex, String word, int wordIndex, int strayLetters, boolean whole) {
+        if (wordIndex == word.length()) {
+            return !whole || inputIndex == input.length();
+        }
+        if (inputIndex >= input.length()) {
+            return false;
+        }
+
+        final char expected = word.charAt(wordIndex);
+        if (input.charAt(inputIndex) == expected
+                && matchFrom(input, inputIndex + 1, word, wordIndex + 1, strayLetters, whole)) {
+            return true;
+        }
+        for (final String lookalike : LOOKALIKES.getOrDefault(expected, List.of())) {
+            if (input.startsWith(lookalike, inputIndex)
+                    && matchFrom(input, inputIndex + lookalike.length(), word, wordIndex + 1, strayLetters, whole)) {
+                return true;
+            }
+        }
+
+        if (wordIndex == 0) {
+            return false;
+        }
+
+        // Lookalikes and stray letters can leave repeats that collapsing missed ("nlig", "nighger" without the h),
+        // those still count as the letter before
+        final char previous = word.charAt(wordIndex - 1);
+        if (input.charAt(inputIndex) == previous
+                && matchFrom(input, inputIndex + 1, word, wordIndex, strayLetters, whole)) {
+            return true;
+        }
+        for (final String lookalike : LOOKALIKES.getOrDefault(previous, List.of())) {
+            if (input.startsWith(lookalike, inputIndex)
+                    && matchFrom(input, inputIndex + lookalike.length(), word, wordIndex, strayLetters, whole)) {
+                return true;
+            }
+        }
+
+        // One stray letter wedged inside the word, like the h in "nihgger"
+        return strayLetters > 0 && matchFrom(input, inputIndex + 1, word, wordIndex, strayLetters - 1, whole);
+    }
+}

@@ -3,6 +3,7 @@ package me.pafias.pessentials.commands.modules;
 import me.pafias.pessentials.commands.ICommand;
 import me.pafias.pessentials.objects.User;
 import me.pafias.pessentials.util.CC;
+import me.pafias.pessentials.util.RandomUtils;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -34,7 +35,7 @@ public class TeleporthereCommand extends ICommand {
             sender.sendMessage(CC.t("&6Teleported everyone to you"));
         } else {
             final User player2 = plugin.getSM().getUserManager().getUser(args[0]);
-            if (player2 == null) {
+            if (player2 == null || !RandomUtils.canSee(sender, player2.getPlayer())) {
                 sender.sendMessage(CC.t("&cPlayer not found!"));
                 return;
             }

@@ -29,7 +29,7 @@ public class ChatListener implements Listener {
             else if (message.startsWith("#") && event.getPlayer().hasPermission("essentials.staffchat"))
                 event.setMessage(message.substring(1));
         if ((user.isInStaffchat() && !message.startsWith("!")) || (message.startsWith("#") && event.getPlayer().hasPermission("essentials.staffchat"))) {
-            event.setFormat(CC.formatStaffchat(user.getPlayer().getName(), event.getMessage()));
+            event.setFormat(CC.formatStaffchat(user.getPlayer().getName(), event.getMessage().replace("%", "%%")));
             event.getRecipients().clear();
             event.getRecipients().addAll(RandomUtils.getStaffOnline("essentials.staffchat"));
 
@@ -45,13 +45,13 @@ public class ChatListener implements Listener {
 
     @EventHandler
     public void onBlockedChat(AsyncPlayerChatEvent event) {
-        for (Player p : event.getRecipients()) {
-            for (User u : plugin.getSM().getUserManager().getUsers().values()) {
-                if (u.getBlocking().contains(event.getPlayer().getName()) && !event.getPlayer().hasPermission("essentials.block.bypass")) {
-                    event.getRecipients().remove(p);
-                    break;
-                }
-            }
+        final boolean bypassBlock = event.getPlayer().hasPermission("essentials.block.bypass");
+        final boolean bypassIgnore = event.getPlayer().hasPermission("essentials.ignore.bypass");
+        if (bypassBlock && bypassIgnore) return;
+        final String name = event.getPlayer().getName();
+        for (User u : plugin.getSM().getUserManager().getUsers().values()) {
+            if ((!bypassBlock && u.getBlocking().contains(name)) || (!bypassIgnore && u.getIgnoring().contains(name)))
+                event.getRecipients().remove(u.getPlayer());
         }
     }
 

@@ -2,6 +2,7 @@ package me.pafias.pessentials.commands.modules;
 
 import me.pafias.pessentials.commands.ICommand;
 import me.pafias.pessentials.util.CC;
+import me.pafias.pessentials.util.RandomUtils;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -27,7 +28,7 @@ public class InvseeCommand extends ICommand {
         }
         final Player player = (Player) sender;
         final Player target = plugin.getServer().getPlayer(args[0]);
-        if (target == null) {
+        if (target == null || !RandomUtils.canSee(sender, target)) {
             sender.sendMessage(CC.t("&cPlayer not found!"));
             return;
         }

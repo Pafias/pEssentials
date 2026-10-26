@@ -8,6 +8,7 @@ import net.md_5.bungee.api.chat.ComponentBuilder;
 import net.md_5.bungee.api.chat.HoverEvent;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 
 import java.util.Collections;
 import java.util.List;
@@ -34,15 +35,20 @@ public class DiscordCommand extends ICommand {
             return;
         }
         try {
-            sender.sendMessage(CC.a(link)
+            target.sendMessage(CC.a(link)
                     .clickEvent(net.kyori.adventure.text.event.ClickEvent.openUrl(link))
                     .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(CC.a("&7&oClick to open"))));
         } catch (Throwable t) {
-            final ComponentBuilder builder = new ComponentBuilder(link);
-            builder.event(new ClickEvent(ClickEvent.Action.OPEN_URL, link));
-            builder.event(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder(LCC.t("&7&oClick to open")).create()));
-            sender.sendMessage(builder.create());
+            if (target instanceof Player) {
+                final ComponentBuilder builder = new ComponentBuilder(link);
+                builder.event(new ClickEvent(ClickEvent.Action.OPEN_URL, link));
+                builder.event(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder(LCC.t("&7&oClick to open")).create()));
+                ((Player) target).spigot().sendMessage(builder.create());
+            } else
+                target.sendMessage(link);
         }
+        if (target != sender)
+            sender.sendMessage(LCC.t("&6Sent the discord link to &d" + target.getName()));
     }
 
     @Override

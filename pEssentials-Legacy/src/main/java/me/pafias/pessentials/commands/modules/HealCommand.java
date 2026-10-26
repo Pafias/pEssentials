@@ -4,22 +4,29 @@ import me.pafias.pessentials.commands.ICommand;
 import me.pafias.pessentials.events.PlayerHealedEvent;
 import me.pafias.pessentials.util.RandomUtils;
 import me.pafias.putils.LCC;
+import me.pafias.putils.args.ArgParser;
+import me.pafias.putils.args.Option;
+import me.pafias.putils.args.ParsedArgs;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
 public class HealCommand extends ICommand {
 
+    private static final ArgParser PARSER = new ArgParser(Option.flag('s', "silent", "Don't notify the target"));
+
     public HealCommand() {
-        super("heal", "essentials.heal", "Heal someone", "/heal [player]");
+        super("heal", "essentials.heal", "Heal someone", "/heal [player] [-s]");
     }
 
     @Override
-    public void commandHandler(CommandSender sender, Command command, String label, String[] args) {
+    public void commandHandler(CommandSender sender, Command command, String label, String[] rawArgs) {
+        final ParsedArgs parsed = PARSER.parse(rawArgs);
+        final String[] args = parsed.toArray();
+        final boolean silent = parsed.has("silent");
         if (args.length == 0) {
             if (!(sender instanceof Player)) {
                 sender.sendMessage(LCC.t("&cOnly players!"));
@@ -32,7 +39,6 @@ public class HealCommand extends ICommand {
             sender.sendMessage(LCC.t("&6Healed!"));
         } else {
             if (sender.hasPermission(getPermission() + ".others")) {
-                final boolean silent = Arrays.asList(args).contains("-s");
                 if (args[0].equalsIgnoreCase("@a") || args[0].equalsIgnoreCase("*")) {
                     plugin.getServer().getOnlinePlayers().forEach(p -> {
                         final double oldHealth = p.getHealth();
@@ -61,9 +67,7 @@ public class HealCommand extends ICommand {
 
     @Override
     public List<String> tabHandler(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length == 1)
-            return RandomUtils.tabCompletePlayers(sender, args[0]);
-        else return Collections.emptyList();
+        return PARSER.complete(sender, args, (index, current) -> index == 0 ? RandomUtils.tabCompletePlayers(sender, current) : Collections.emptyList());
     }
 
 }

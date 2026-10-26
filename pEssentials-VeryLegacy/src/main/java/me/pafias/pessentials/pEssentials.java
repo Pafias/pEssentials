@@ -1,6 +1,7 @@
 package me.pafias.pessentials;
 
 import me.pafias.pessentials.listeners.*;
+import me.pafias.pessentials.redis.PlayerStateListener;
 import me.pafias.pessentials.services.ServicesManager;
 import me.pafias.pessentials.tasks.AutoUpdaterTask;
 import org.bukkit.entity.Player;
@@ -16,6 +17,7 @@ public final class pEssentials extends JavaPlugin {
     }
 
     private ServicesManager servicesManager;
+    private PlayerStateListener playerStateListener;
 
     public ServicesManager getSM() {
         return servicesManager;
@@ -25,13 +27,17 @@ public final class pEssentials extends JavaPlugin {
     public void onEnable() {
         plugin = this;
 
-        plugin.saveDefaultConfig();
+        // Adds options that are new in this version to existing configs, like the other versions do
+        plugin.getConfig().options().copyDefaults(true);
+        plugin.saveConfig();
+        plugin.reloadConfig();
 
-        try {
-            new AutoUpdaterTask(plugin).run();
-        } catch (Throwable t) {
-            getLogger().warning("Failed to check for updates.");
-        }
+        if (getConfig().getBoolean("auto_update", true))
+            try {
+                new AutoUpdaterTask(plugin).run();
+            } catch (Throwable t) {
+                getLogger().warning("Failed to check for updates.");
+            }
 
         getServer().getMessenger().registerOutgoingPluginChannel(plugin, "BungeeCord");
 
@@ -41,6 +47,7 @@ public final class pEssentials extends JavaPlugin {
 
         for (Player p : getServer().getOnlinePlayers())
             servicesManager.getUserManager().addUser(p);
+        playerStateListener.restoreOnline();
     }
 
     private void register() {
@@ -54,7 +61,11 @@ public final class pEssentials extends JavaPlugin {
         pm.registerEvents(new ChatListener(plugin), plugin);
         pm.registerEvents(new PingListener(plugin), plugin);
         pm.registerEvents(new SitListener(), plugin);
-        pm.registerEvents(new BadPeopleListener(plugin), plugin);
+        final BadPeopleListener badPeopleListener = new BadPeopleListener(plugin);
+        pm.registerEvents(badPeopleListener, plugin);
+        playerStateListener = new PlayerStateListener(plugin, badPeopleListener);
+        pm.registerEvents(playerStateListener, plugin);
+        pm.registerEvents(new DmListener(), plugin);
     }
 
     @Override
@@ -64,15 +75,20 @@ public final class pEssentials extends JavaPlugin {
             servicesManager.getPacketManager().shutdown();
         } catch (Throwable ignored) {
         }
-        for (Player p : getServer().getOnlinePlayers()) {
-            try {
-                if (servicesManager.getVanishManager().isVanished(p))
-                    servicesManager.getVanishManager().unvanish(p);
-            } catch (Throwable ignored) {
-            }
+        try {
+            servicesManager.getAfkManager().shutdown();
+        } catch (Throwable t) {
+            t.printStackTrace();
+        }
+        try {
+            servicesManager.getVanishManager().shutdown();
+        } catch (Throwable t) {
+            t.printStackTrace();
         }
         if (getServer().getPluginManager().getPlugin("PlaceholderAPI") != null)
             servicesManager.getPapiExpansion().unregister();
+        // Last, so it can finish saving whatever changed before the shutdown
+        servicesManager.getRedisStore().shutdown();
     }
 
     public double parseVersion() {

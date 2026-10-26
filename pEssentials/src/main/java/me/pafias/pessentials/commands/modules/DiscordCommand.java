@@ -31,9 +31,11 @@ public class DiscordCommand extends ICommand {
             sender.sendMessage(CC.t("&cPlayer not found!"));
             return;
         }
-        sender.sendMessage(CC.a(link)
+        target.sendMessage(CC.a(link)
                 .clickEvent(ClickEvent.openUrl(link))
                 .hoverEvent(HoverEvent.showText(CC.a("&7&oClick to open"))));
+        if (target != sender)
+            sender.sendMessage(CC.t("&6Sent the discord link to &d" + target.getName()));
     }
 
     @Override

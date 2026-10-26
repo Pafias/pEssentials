@@ -7,15 +7,16 @@ import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClientBuilder;
 import org.apache.http.protocol.BasicHttpContext;
 import org.bukkit.Bukkit;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.scheduler.BukkitRunnable;
 
-import java.io.BufferedInputStream;
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
+import java.io.*;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
 
 public class AutoUpdaterTask extends BukkitRunnable {
 
@@ -39,12 +40,20 @@ public class AutoUpdaterTask extends BukkitRunnable {
                     return;
                 }
 
+                final long latestSize = httpResponse.getEntity().getContentLength();
+                if (latestSize < 0) {
+                    plugin.getLogger().warning("Failed to check for updates. The server didn't say how big the latest version is.");
+                    return;
+                }
+
                 final File tempJarFile = new File(plugin.getDataFolder(), "pEssentials_update.jar");
-                final File jarFileOnPluginFolder = new File(plugin.getClass().getProtectionDomain().getCodeSource().getLocation().toURI());
+                final File jarFileOnPluginFolder = findPluginJar();
+                if (!jarFileOnPluginFolder.isFile()) {
+                    plugin.getLogger().warning("Failed to check for updates. Couldn't find the plugin jar at " + jarFileOnPluginFolder);
+                    return;
+                }
 
-                if (jarFileOnPluginFolder.length() != httpResponse.getEntity().getContentLength()) {
-                    plugin.getLogger().info("Found a new version and downloading the update!");
-
+                if (jarFileOnPluginFolder.length() != latestSize) {
                     try (BufferedInputStream in = new BufferedInputStream(httpResponse.getEntity().getContent());
                          final FileOutputStream out = new FileOutputStream(tempJarFile)) {
 
@@ -53,24 +62,80 @@ public class AutoUpdaterTask extends BukkitRunnable {
                         while ((count = in.read(buffer)) != -1) {
                             out.write(buffer, 0, count);
                         }
-                        plugin.getLogger().info("Downloaded update successfully.");
-
-                        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
-                            try {
-                                Files.move(tempJarFile.toPath(), jarFileOnPluginFolder.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                                plugin.getLogger().info("Updated to the latest version successfully. Restarting server...");
-                                Bukkit.shutdown();
-                            } catch (IOException e) {
-                                plugin.getLogger().severe("Failed to replace the old JAR file with the new one.");
-                                e.printStackTrace();
-                            }
-                        }, 40);
                     }
+
+                    // A different size doesn't mean newer, e.g. a dev build, so check the version too
+                    final String currentVersion = plugin.getDescription().getVersion();
+                    final String latestVersion = readVersion(tempJarFile);
+                    if (latestVersion == null || compareVersions(latestVersion, currentVersion) <= 0) {
+                        Files.deleteIfExists(tempJarFile.toPath());
+                        if (latestVersion == null)
+                            plugin.getLogger().warning("Failed to check for updates. Couldn't read the version of the latest release.");
+                        else if (compareVersions(latestVersion, currentVersion) < 0)
+                            plugin.getLogger().info("You are running " + currentVersion + ", which is newer than the latest release (" + latestVersion + "). Not updating.");
+                        return;
+                    }
+                    plugin.getLogger().info("Downloaded update " + latestVersion + " (currently running " + currentVersion + ").");
+
+                    plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                        try {
+                            Files.move(tempJarFile.toPath(), jarFileOnPluginFolder.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                            plugin.getLogger().info("Updated to the latest version successfully. Restarting server...");
+                            Bukkit.shutdown();
+                        } catch (IOException e) {
+                            plugin.getLogger().severe("Failed to replace the old JAR file with the new one.");
+                            e.printStackTrace();
+                        }
+                    }, 40);
                 }
             }
         } catch (IOException | java.net.URISyntaxException ex) {
             plugin.getLogger().severe("Failed to check for updates.");
             ex.printStackTrace();
         }
+    }
+
+    /**
+     * The plugin's jar in the plugins folder. Paper 1.20.5+ loads a remapped copy from plugins/.paper-remapped/,
+     * so the code source points at that copy instead, and replacing it would never update the real jar.
+     */
+    private File findPluginJar() throws java.net.URISyntaxException {
+        final File loaded = new File(plugin.getClass().getProtectionDomain().getCodeSource().getLocation().toURI());
+        for (File dir = loaded.getParentFile(); dir != null; dir = dir.getParentFile()) {
+            if (dir.getName().equals(".paper-remapped"))
+                // The remapped copy keeps the original file name
+                return new File(dir.getParentFile(), loaded.getName());
+        }
+        return loaded;
+    }
+
+    private String readVersion(File jar) {
+        try (JarFile jarFile = new JarFile(jar)) {
+            final JarEntry entry = jarFile.getJarEntry("plugin.yml");
+            if (entry == null) return null;
+            try (Reader reader = new InputStreamReader(jarFile.getInputStream(entry), StandardCharsets.UTF_8)) {
+                return YamlConfiguration.loadConfiguration(reader).getString("version");
+            }
+        } catch (IOException ex) {
+            return null;
+        }
+    }
+
+    // Compares versions like 2.7.2 and 3.0 number by number, a missing number counts as 0
+    private int compareVersions(String a, String b) {
+        final String[] partsA = a.split("[.\\-]");
+        final String[] partsB = b.split("[.\\-]");
+        for (int i = 0; i < Math.max(partsA.length, partsB.length); i++) {
+            final int numberA = i < partsA.length ? leadingNumber(partsA[i]) : 0;
+            final int numberB = i < partsB.length ? leadingNumber(partsB[i]) : 0;
+            if (numberA != numberB) return Integer.compare(numberA, numberB);
+        }
+        return 0;
+    }
+
+    private int leadingNumber(String part) {
+        int end = 0;
+        while (end < part.length() && Character.isDigit(part.charAt(end))) end++;
+        return end == 0 ? 0 : Integer.parseInt(part.substring(0, end));
     }
 }

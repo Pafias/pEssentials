@@ -2,6 +2,7 @@ package me.pafias.pessentials.commands.modules;
 
 import me.pafias.pessentials.commands.ICommand;
 import me.pafias.pessentials.util.CC;
+import me.pafias.pessentials.util.RandomUtils;
 import me.pafias.pessentials.util.Reflection;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
@@ -32,7 +33,7 @@ public class PingCommand extends ICommand {
             sender.sendMessage(CC.t("&cYou don't have permission to check other players' ping ;("));
             return;
         }
-        if (target == null) {
+        if (target == null || !RandomUtils.canSee(sender, target)) {
             sender.sendMessage(CC.t("&cPlayer not found."));
             return;
         }

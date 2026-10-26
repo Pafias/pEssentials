@@ -1,0 +1,40 @@
+package me.pafias.pessentials.chatfilter;
+
+public record BlacklistedWord(
+        String original,
+        String normalized,
+        MatchMode matchMode
+) {
+
+    // One stray letter is only tolerated in longer words, short ones would hit too many real words
+    private static final int MIN_STRAY_LETTER_WORD_LENGTH = 5;
+
+    boolean matches(FilterCandidates candidates) {
+        final int strayLetters = matchMode == MatchMode.CONTAINS && normalized.length() >= MIN_STRAY_LETTER_WORD_LENGTH ? 1 : 0;
+
+        for (final String token : candidates.tokens()) {
+            final boolean matches = switch (matchMode) {
+                case EXACT -> LookalikeMatcher.matchesWhole(token, normalized, 0);
+                case CONTAINS -> LookalikeMatcher.contains(token, normalized, strayLetters);
+            };
+            if (matches) {
+                return true;
+            }
+        }
+
+        // Glued neighbours only count when they make up the whole word (plus an optional plural),
+        // otherwise "are tardy" would match "retard"
+        for (final String joined : candidates.joined()) {
+            if (LookalikeMatcher.matchesWhole(joined, normalized, strayLetters)) {
+                return true;
+            }
+            if (matchMode == MatchMode.CONTAINS
+                    && (joined.endsWith("s") || joined.endsWith("z"))
+                    && LookalikeMatcher.matchesWhole(joined.substring(0, joined.length() - 1), normalized, strayLetters)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

@@ -21,31 +21,55 @@ public class SitCommand extends ICommand {
     public static Map<HumanEntity, ExperienceOrb> map = new WeakHashMap<>();
 
     public SitCommand() {
-        super("sit", "essentials.sit", "Sit down", "/sit", "chair");
+        super("sit", "essentials.sit", "Sit down", "/sit [player]", "chair");
     }
 
     @Override
     public void commandHandler(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
-        if (!(sender instanceof Player)) {
-            sender.sendMessage(CC.t("&cOnly players!"));
-            return;
-        }
-        final Player player = (Player) sender;
-        if (map.containsKey(player)) {
-            map.get(player).remove();
-            map.remove(player);
-        } else {
-            final Location location = player.getLocation().clone();
-            try {
-                location.subtract(0, player.getEyeHeight(), 0);
-            } catch (Throwable t) {
-                location.subtract(0, 1, 0);
+        if (args.length == 0) {
+            if (!(sender instanceof Player)) {
+                sender.sendMessage(CC.t("&cOnly players!"));
+                return;
             }
-            location.add(0, 0.1, 0);
-            final ExperienceOrb exp = (ExperienceOrb) player.getWorld().spawnEntity(location, EntityType.EXPERIENCE_ORB);
-            exp.setPassenger(player);
-            map.put(player, exp);
+            toggle((Player) sender);
+        } else {
+            if (!sender.hasPermission(getPermission() + ".others")) {
+                sender.sendMessage(CC.t("&cYou do not have permission to make other players sit!"));
+                return;
+            }
+            final Player target = plugin.getServer().getPlayer(args[0]);
+            if (target == null || (sender instanceof Player && !((Player) sender).canSee(target))) {
+                sender.sendMessage(CC.t("&cPlayer not found!"));
+                return;
+            }
+            toggle(target);
         }
+    }
+
+    /**
+     * Toggles sitting for the given player.
+     *
+     * @return true if the player is now sitting, false if they stood up
+     */
+    private boolean toggle(Player player) {
+        final ExperienceOrb existing = map.remove(player);
+        if (existing != null) {
+            existing.remove();
+            return false;
+        }
+        if (player.isInsideVehicle())
+            player.leaveVehicle();
+        final Location location = player.getLocation().clone();
+        try {
+            location.subtract(0, player.getEyeHeight(), 0);
+        } catch (Throwable t) {
+            location.subtract(0, 1, 0);
+        }
+        location.add(0, 0.1, 0);
+        final ExperienceOrb exp = (ExperienceOrb) player.getWorld().spawnEntity(location, EntityType.EXPERIENCE_ORB);
+        exp.setPassenger(player);
+        map.put(player, exp);
+        return true;
     }
 
     @Override

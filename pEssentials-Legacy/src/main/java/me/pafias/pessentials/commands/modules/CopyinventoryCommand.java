@@ -1,6 +1,7 @@
 package me.pafias.pessentials.commands.modules;
 
 import me.pafias.pessentials.commands.ICommand;
+import me.pafias.pessentials.util.RandomUtils;
 import me.pafias.putils.LCC;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -8,7 +9,6 @@ import org.bukkit.entity.Player;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.stream.Collectors;
 
 public class CopyinventoryCommand extends ICommand {
 
@@ -22,11 +22,15 @@ public class CopyinventoryCommand extends ICommand {
             sender.sendMessage(LCC.t("&c/" + label + " <player from> [player to]"));
         else if (args.length == 1) {
             final Player from = plugin.getServer().getPlayer(args[0]);
-            final Player to = sender instanceof Player ? (Player) sender : null;
-            if (from == null || (to != null && !to.canSee(from))) {
+            if (from == null || (sender instanceof Player && !((Player) sender).canSee(from))) {
                 sender.sendMessage(LCC.t("&cPlayer not found!"));
                 return;
             }
+            if (!(sender instanceof Player)) {
+                sender.sendMessage(LCC.t("&cOnly players!"));
+                return;
+            }
+            final Player to = (Player) sender;
             copy(from, to);
             sender.sendMessage(LCC.t("&aInventory copied!"));
         } else {
@@ -52,19 +56,9 @@ public class CopyinventoryCommand extends ICommand {
     @Override
     public List<String> tabHandler(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 1)
-            return plugin.getServer().getOnlinePlayers()
-                    .stream()
-                    .filter(p -> ((Player) sender).canSee(p))
-                    .map(Player::getName)
-                    .filter(n -> n.toLowerCase().startsWith(args[0].toLowerCase()))
-                    .collect(Collectors.toList());
+            return RandomUtils.tabCompletePlayers(sender, args[0]);
         else if (args.length == 2) {
-            return plugin.getServer().getOnlinePlayers()
-                    .stream()
-                    .filter(p -> ((Player) sender).canSee(p))
-                    .map(Player::getName)
-                    .filter(n -> n.toLowerCase().startsWith(args[1].toLowerCase()))
-                    .collect(Collectors.toList());
+            return RandomUtils.tabCompletePlayers(sender, args[1]);
         } else
             return Collections.emptyList();
     }

@@ -3,6 +3,7 @@ package me.pafias.pessentials.services;
 import lombok.Getter;
 import me.pafias.pessentials.commands.CommandManager;
 import me.pafias.pessentials.pEssentials;
+import me.pafias.pessentials.redis.RedisStore;
 import me.pafias.pessentials.util.PAPIExpansion;
 
 @Getter
@@ -15,11 +16,14 @@ public class ServicesManager {
     }
 
     public void onEnable() {
+        // First, everything else saves through it
+        redisStore = new RedisStore(plugin);
         commandManager = new CommandManager(plugin);
         userManager = new UserManager();
         vanishManager = new VanishManager(plugin);
         freezeManager = new FreezeManager(plugin);
-        if (plugin.getServer().getPluginManager().getPlugin("PlaceholderAPI") != null)
+        afkManager = new AfkManager(plugin);
+        if (plugin.getServer().getPluginManager().isPluginEnabled("PlaceholderAPI"))
             papiExpansion = new PAPIExpansion(plugin);
     }
 
@@ -27,6 +31,11 @@ public class ServicesManager {
         try {
             if (papiExpansion != null)
                 papiExpansion.unregister();
+        } catch (Throwable t) {
+            t.printStackTrace();
+        }
+        try {
+            afkManager.shutdown();
         } catch (Throwable t) {
             t.printStackTrace();
         }
@@ -45,12 +54,20 @@ public class ServicesManager {
         } catch (Throwable t) {
             t.printStackTrace();
         }
+        // Last, so it can finish saving whatever changed before the shutdown
+        try {
+            redisStore.shutdown();
+        } catch (Throwable t) {
+            t.printStackTrace();
+        }
     }
 
-    private PAPIExpansion papiExpansion;
+    private RedisStore redisStore;
+    private CommandManager commandManager;
     private UserManager userManager;
     private VanishManager vanishManager;
     private FreezeManager freezeManager;
-    private CommandManager commandManager;
+    private AfkManager afkManager;
+    private PAPIExpansion papiExpansion;
 
 }

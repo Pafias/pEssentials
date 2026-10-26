@@ -31,7 +31,8 @@ public class JoinQuitListener implements Listener {
 
     @EventHandler
     public void joinMessage(PlayerJoinEvent event) {
-        if (!joinMessageEnabled) {
+        // Staff who are still vanished from last time are vanished again at LOWEST, and shouldn't announce themselves
+        if (!joinMessageEnabled || plugin.getSM().getVanishManager().isVanished(event.getPlayer())) {
             event.setJoinMessage(null);
             return;
         }
@@ -50,9 +51,10 @@ public class JoinQuitListener implements Listener {
         }
     }
 
-    @EventHandler
+    // LOWEST, so it runs before vanish is cleaned up for the quitting player
+    @EventHandler(priority = EventPriority.LOWEST)
     public void quitMessage(PlayerQuitEvent event) {
-        if (!quitMessageEnabled)
+        if (!quitMessageEnabled || plugin.getSM().getVanishManager().isVanished(event.getPlayer()))
             event.setQuitMessage(null);
         else if (quitMessage != null && !quitMessage.isBlank())
             try {

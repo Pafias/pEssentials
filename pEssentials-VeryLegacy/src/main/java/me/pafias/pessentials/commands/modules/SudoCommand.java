@@ -28,7 +28,7 @@ public class SudoCommand extends ICommand {
                 return;
             }
             final Player target = plugin.getServer().getPlayer(args[0]);
-            if (target == null) {
+            if (target == null || !RandomUtils.canSee(sender, target)) {
                 sender.sendMessage(CC.t("&cPlayer not found!"));
                 return;
             }

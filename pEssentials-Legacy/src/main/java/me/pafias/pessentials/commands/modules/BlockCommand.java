@@ -11,13 +11,14 @@ import org.bukkit.entity.Player;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 public class BlockCommand extends ICommand {
 
     public BlockCommand() {
-        super("block", "essentials.block", "Block (or unblock) someone to not see messages from them", "/block <player>", "ignore");
+        super("block", "essentials.block", "Block (or unblock) someone, they will be told they cannot message you", "/block <player>");
     }
 
     @Override
@@ -50,10 +51,10 @@ public class BlockCommand extends ICommand {
             }
             user = plugin.getSM().getUserManager().getUser(senderPlayer);
             if (user.getBlocking().contains(player.getUniqueId())) {
-                user.getBlocking().remove(player.getUniqueId());
+                user.removeBlocking(player.getUniqueId());
                 sender.sendMessage(LCC.t("&aYou have unblocked &f" + player.getName()));
             } else {
-                user.getBlocking().add(player.getUniqueId());
+                user.addBlocking(player.getUniqueId());
                 sender.sendMessage(LCC.t("&aYou have blocked &f" + player.getName()));
             }
         }
@@ -67,6 +68,7 @@ public class BlockCommand extends ICommand {
         list.addAll(user.getBlocking()
                 .stream()
                 .map(uuid -> plugin.getServer().getOfflinePlayer(uuid).getName())
+                .filter(Objects::nonNull)
                 .filter(s -> s.toLowerCase().startsWith(args[0].toLowerCase()))
                 .collect(Collectors.toList())
         );

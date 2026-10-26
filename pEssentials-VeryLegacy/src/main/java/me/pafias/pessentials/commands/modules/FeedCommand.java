@@ -2,22 +2,25 @@ package me.pafias.pessentials.commands.modules;
 
 import me.pafias.pessentials.commands.ICommand;
 import me.pafias.pessentials.util.CC;
+import me.pafias.pessentials.util.RandomUtils;
+import me.pafias.pessentials.util.Flags;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
 public class FeedCommand extends ICommand {
 
     public FeedCommand() {
-        super("feed", "essentials.feed", "Feed someone", "/feed [player]");
+        super("feed", "essentials.feed", "Feed someone", "/feed [player] [-s]");
     }
 
     @Override
-    public void commandHandler(CommandSender sender, Command command, String label, String[] args) {
+    public void commandHandler(CommandSender sender, Command command, String label, String[] rawArgs) {
+        final Flags flags = Flags.parse(rawArgs);
+        final String[] args = flags.args();
         if (args.length == 0) {
             if (!(sender instanceof Player)) {
                 sender.sendMessage(CC.t("&cOnly players!"));
@@ -28,7 +31,7 @@ public class FeedCommand extends ICommand {
             sender.sendMessage(CC.t("&6Fed!"));
         } else {
             if (sender.hasPermission("essentials.feed.others")) {
-                final boolean silent = Arrays.asList(args).contains("-s");
+                final boolean silent = flags.has("s", "silent");
                 if (args[0].equalsIgnoreCase("@a") || args[0].equalsIgnoreCase("*")) {
                     for (Player p : plugin.getServer().getOnlinePlayers()) {
                         p.setFoodLevel(20);
@@ -38,7 +41,7 @@ public class FeedCommand extends ICommand {
                     sender.sendMessage(CC.t("&6Players fed."));
                 } else {
                     final Player target = plugin.getServer().getPlayer(args[0]);
-                    if (target == null) {
+                    if (target == null || !RandomUtils.canSee(sender, target)) {
                         sender.sendMessage(CC.t("&cPlayer not found!"));
                         return;
                     }

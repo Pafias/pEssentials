@@ -5,6 +5,7 @@ import me.pafias.pessentials.objects.User;
 import org.bukkit.entity.Player;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -21,12 +22,18 @@ public class UserManager {
         return getUser(player.getUniqueId());
     }
 
+    // An exact name always wins over a name that only starts with it
     public User getUser(String name) {
+        final String lower = name.toLowerCase(Locale.ROOT).trim();
+        User prefixMatch = null;
         for (final User u : users.values()) {
-            if (u.getName().equalsIgnoreCase(name) || u.getName().toLowerCase().startsWith(name.toLowerCase().trim()))
+            final String userName = u.getName().toLowerCase(Locale.ROOT);
+            if (userName.equals(lower))
                 return u;
+            if (prefixMatch == null && userName.startsWith(lower))
+                prefixMatch = u;
         }
-        return null;
+        return prefixMatch;
     }
 
     public void addUser(Player player) {

@@ -1,9 +1,12 @@
 package me.pafias.pessentials.commands.modules;
 
+import me.pafias.pessentials.commands.CommonOptions;
 import me.pafias.pessentials.commands.ICommand;
 import me.pafias.pessentials.objects.User;
 import me.pafias.pessentials.util.RandomUtils;
 import me.pafias.putils.CC;
+import me.pafias.putils.args.ArgParser;
+import me.pafias.putils.args.ParsedArgs;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -14,14 +17,18 @@ import java.util.List;
 
 public class UnfreezeCommand extends ICommand {
 
+    private static final ArgParser PARSER = new ArgParser(CommonOptions.silent());
+
     public UnfreezeCommand() {
-        super("unfreeze", "essentials.unfreeze", "Unfreeze someone", "/unfreeze <player>");
+        super("unfreeze", "essentials.unfreeze", "Unfreeze someone", "/unfreeze <player> [-s]");
     }
 
     @Override
-    public void commandHandler(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
+    public void commandHandler(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] rawArgs) {
+        final ParsedArgs parsed = PARSER.parse(rawArgs);
+        final String[] args = parsed.toArray();
         if (args.length < 1) {
-            sender.sendMessage(CC.tf("&c/%s <player>", label));
+            sender.sendMessage(CC.tf("&c/%s <player> [-s]", label));
             return;
         }
         final User target = plugin.getSM().getUserManager().getUser(args[0]);
@@ -34,17 +41,17 @@ public class UnfreezeCommand extends ICommand {
             return;
         }
         target.setFrozen(false);
-        target.getPlayer().sendMessage("");
-        target.getPlayer().sendMessage(CC.t("&aYou are now unfrozen"));
-        target.getPlayer().sendMessage("");
+        if (!parsed.has("silent")) {
+            target.getPlayer().sendMessage("");
+            target.getPlayer().sendMessage(CC.t("&aYou are now unfrozen"));
+            target.getPlayer().sendMessage("");
+        }
         sender.sendMessage(CC.tf("&aYou unfroze &c%s", target.getRealName()));
     }
 
     @Override
     public List<String> tabHandler(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length == 1)
-            return RandomUtils.tabCompletePlayers(sender, args[0]);
-        else return Collections.emptyList();
+        return PARSER.complete(sender, args, (index, current) -> index == 0 ? RandomUtils.tabCompletePlayers(sender, current) : Collections.emptyList());
     }
 
 }

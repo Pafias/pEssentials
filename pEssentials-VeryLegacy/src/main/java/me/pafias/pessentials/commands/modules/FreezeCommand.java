@@ -4,6 +4,8 @@ import me.pafias.pessentials.commands.ICommand;
 import me.pafias.pessentials.events.PlayerFrozenEvent;
 import me.pafias.pessentials.objects.User;
 import me.pafias.pessentials.util.CC;
+import me.pafias.pessentials.util.RandomUtils;
+import me.pafias.pessentials.util.Flags;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -15,17 +17,19 @@ import java.util.List;
 public class FreezeCommand extends ICommand {
 
     public FreezeCommand() {
-        super("freeze", "essentials.freeze", "Freeze someone", "/freeze <player>");
+        super("freeze", "essentials.freeze", "Freeze someone", "/freeze <player> [-s]");
     }
 
     @Override
-    public void commandHandler(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
+    public void commandHandler(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] rawArgs) {
+        final Flags flags = Flags.parse(rawArgs);
+        final String[] args = flags.args();
         if (args.length < 1) {
             sender.sendMessage(CC.tf("&c/%s <player>", label));
             return;
         }
         final User target = plugin.getSM().getUserManager().getUser(args[0]);
-        if (target == null) {
+        if (target == null || !RandomUtils.canSee(sender, target.getPlayer())) {
             sender.sendMessage(CC.t("&cPlayer not found!"));
             return;
         }
@@ -34,9 +38,11 @@ public class FreezeCommand extends ICommand {
             return;
         }
         target.setFrozen(true);
-        target.getPlayer().sendMessage("");
-        target.getPlayer().sendMessage(CC.tf("&cYou were frozen by &a%s", sender.getName()));
-        target.getPlayer().sendMessage("");
+        if (!flags.has("s", "silent")) {
+            target.getPlayer().sendMessage("");
+            target.getPlayer().sendMessage(CC.tf("&cYou were frozen by &a%s", sender.getName()));
+            target.getPlayer().sendMessage("");
+        }
         sender.sendMessage(CC.tf("&aYou froze &c%s", target.getName()));
         plugin.getServer().getPluginManager().callEvent(new PlayerFrozenEvent(target, sender));
     }

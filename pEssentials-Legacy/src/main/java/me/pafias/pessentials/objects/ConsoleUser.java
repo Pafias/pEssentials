@@ -17,7 +17,7 @@ public class ConsoleUser implements Messageable {
 
     @Override
     public void message(boolean colorize, String content) {
-        Bukkit.getConsoleSender().sendMessage(LCC.t(content));
+        Bukkit.getConsoleSender().sendMessage(colorize ? LCC.t(content) : content);
     }
 
     @Override
@@ -31,12 +31,32 @@ public class ConsoleUser implements Messageable {
     }
 
     @Override
+    public boolean isIgnoringPMsFrom(Messageable sender) {
+        return false;
+    }
+
+    @Override
     public boolean canBypassBlock() {
         return true;
     }
 
     @Override
+    public boolean canBypassIgnore() {
+        return true;
+    }
+
+    @Override
     public boolean canBypassMsgtoggle() {
+        return true;
+    }
+
+    @Override
+    public boolean isAfk() {
+        return false;
+    }
+
+    @Override
+    public boolean canColorize() {
         return true;
     }
 

@@ -78,6 +78,9 @@ public class TellCommand extends ICommand {
                     .append(colorize ? CC.a(message) : Component.text(message));
             sender.message(senderMessageComponent);
 
+            if (target.isAfk())
+                sender.message(CC.a("&9&o" + target.getName() + " &7&ois AFK and may not respond."));
+
             msg.put(sender, target);
             if (notIgnored)
                 msg.put(target, sender);

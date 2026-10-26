@@ -40,7 +40,7 @@ public class ChatListener implements Listener {
         if ((user.isInStaffchat() && !startsWithEMark) || (startsWithHashtag && event.getPlayer().hasPermission(PERMISSION))) {
             final String format = staffchatFormat
                     .replace("{player}", user.getPlayer().getName())
-                    .replace("{message}", event.getMessage());
+                    .replace("{message}", event.getMessage().replace("%", "%%"));
             event.setFormat(CC.t(format));
             event.getRecipients().clear();
             event.getRecipients().addAll(RandomUtils.getStaffOnline(PERMISSION));

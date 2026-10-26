@@ -2,6 +2,8 @@ package me.pafias.pessentials.commands;
 
 import lombok.Getter;
 import me.pafias.pessentials.pEssentials;
+import me.pafias.putils.LCC;
+import me.pafias.putils.args.ArgumentException;
 import org.bukkit.command.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -44,7 +46,11 @@ public abstract class ICommand implements CommandExecutor, TabExecutor {
 
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
-        commandHandler(sender, command, label, args);
+        try {
+            commandHandler(sender, command, label, args);
+        } catch (ArgumentException ex) {
+            sender.sendMessage(LCC.t("&c" + ex.getMessage()));
+        }
         return true;
     }
 

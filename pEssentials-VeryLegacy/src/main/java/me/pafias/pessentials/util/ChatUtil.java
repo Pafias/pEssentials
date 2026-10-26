@@ -36,6 +36,40 @@ public class ChatUtil {
         }
     }
 
+    /**
+     * Sends a raw JSON chat message, like the ones /tellraw takes.
+     *
+     * @return false when this server version can't, so the caller can fall back to plain text
+     */
+    public static boolean sendJson(Player player, String json) {
+        try {
+            final Class<?> chatSerializer = getNMSClass("net.minecraft.server." + getVersion() + ".ChatSerializer");
+            final Class<?> iChatBaseComponent = getNMSClass("net.minecraft.server." + getVersion() + ".IChatBaseComponent");
+            final Class<?> packetPlayOutChat = getNMSClass("net.minecraft.server." + getVersion() + ".PacketPlayOutChat");
+            final Object component = chatSerializer.getMethod("a", String.class).invoke(null, json);
+            final Object packet = packetPlayOutChat.getConstructor(iChatBaseComponent).newInstance(component);
+            final Object handle = player.getClass().getMethod("getHandle").invoke(player);
+            final Object playerConnection = handle.getClass().getField("playerConnection").get(handle);
+            playerConnection.getClass().getMethod("sendPacket", getNMSClass("net.minecraft.server." + getVersion() + ".Packet")).invoke(playerConnection, packet);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Escapes text to go inside a JSON string.
+     */
+    public static String jsonString(String text) {
+        final StringBuilder sb = new StringBuilder("\"");
+        for (char c : text.toCharArray()) {
+            if (c == '"' || c == '\\') sb.append('\\').append(c);
+            else if (c < 0x20) sb.append(String.format("\\u%04x", (int) c));
+            else sb.append(c);
+        }
+        return sb.append('"').toString();
+    }
+
     private static String getVersion() {
         return org.bukkit.Bukkit.getServer().getClass().getPackage().getName().split("\\.")[3];
     }

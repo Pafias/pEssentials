@@ -1,38 +1,21 @@
-package me.pafias.pessentials.util;
+package me.pafias.pessentials.chatfilter;
 
 import java.text.Normalizer;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
-public final class TextUtils {
+final class TextNormalizer {
 
     private static final int MAX_VARIANTS = 64;
 
-    private TextUtils() {
-    }
-
-    public enum MatchMode {
-        EXACT,
-        CONTAINS
-    }
-
-    public record BlacklistedWord(
-            String original,
-            String normalized,
-            MatchMode matchMode
-    ) {
-    }
+    // Compiled once, as these run for every word of every chat message
+    private static final Pattern COMBINING_MARKS = Pattern.compile("\\p{M}");
+    private static final Pattern NON_LETTERS = Pattern.compile("[^a-z]");
 
     private static final Map<Character, Character> CHAR_MAP = Map.ofEntries(
-            Map.entry('@', 'a'),
-            Map.entry('4', 'a'),
-
-            Map.entry('3', 'e'),
-
-            Map.entry('0', 'o'),
-
             Map.entry('5', 's'),
             Map.entry('$', 's'),
 
@@ -40,6 +23,11 @@ public final class TextUtils {
             Map.entry('+', 't'),
 
             Map.entry('8', 'b'),
+
+            Map.entry('6', 'g'),
+            Map.entry('9', 'g'),
+
+            Map.entry('ı', 'i'),
 
             // Cyrillic homoglyphs
             Map.entry('а', 'a'),
@@ -75,28 +63,38 @@ public final class TextUtils {
             Map.entry('ν', 'v')
     );
 
+    // The first replacement is the usual reading, the rest are other letters people use it for.
+    // Symbols standing in for a vowel can stand in for any vowel, so "n4gger" is caught too
     private static final Map<Character, char[]> AMBIGUOUS_CHAR_MAP = Map.of(
             '1', new char[]{'i', 'l', 't'},
             '!', new char[]{'i', 'l'},
-            '|', new char[]{'i', 'l'}
+            '|', new char[]{'i', 'l'},
+            '4', new char[]{'a', 'i', 'e', 'o', 'u'},
+            '@', new char[]{'a', 'i', 'e', 'o', 'u'},
+            '3', new char[]{'e', 'i', 'a', 'o', 'u'},
+            '0', new char[]{'o', 'i', 'a', 'e', 'u'},
+            '*', new char[]{'i', 'a', 'e', 'o', 'u'}
     );
 
-    public static String normalize(String input) {
+    private TextNormalizer() {
+    }
+
+    static String normalize(String input) {
         return normalizeVariants(input)
                 .stream()
                 .findFirst()
                 .orElse("");
     }
 
-    public static Set<String> normalizeVariants(String input) {
+    static Set<String> normalizeVariants(String input) {
         if (input == null || input.isBlank()) {
             return Set.of("");
         }
 
         String text = input.toLowerCase(Locale.ROOT);
 
-        text = Normalizer.normalize(text, Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "");
+        // NFKD also folds fullwidth, circled and styled letters (ｎ, ⓝ, 𝐧) into plain ones
+        text = COMBINING_MARKS.matcher(Normalizer.normalize(text, Normalizer.Form.NFKD)).replaceAll("");
 
         Set<String> variants = new LinkedHashSet<>();
         variants.add("");
@@ -136,76 +134,12 @@ public final class TextUtils {
         return collapsed;
     }
 
-    public static Set<String> createFilterCandidates(String input) {
-        if (input == null || input.isBlank()) {
-            return Set.of();
-        }
-
-        final String[] tokens = input
-                .toLowerCase(Locale.ROOT)
-                .trim()
-                .split("\\s+");
-
-        final Set<String> candidates = new LinkedHashSet<>();
-
-        for (final String token : tokens) {
-            addNonBlankVariants(candidates, token);
-        }
-
-        final StringBuilder fragmentedRun = new StringBuilder();
-        int fragmentedTokenCount = 0;
-
-        for (final String token : tokens) {
-            final String cleanedToken = normalize(token);
-
-            if (!cleanedToken.isBlank() && cleanedToken.length() <= 2) {
-                fragmentedRun.append(token);
-                fragmentedTokenCount++;
-                continue;
-            }
-
-            addFragmentedCandidate(
-                    candidates,
-                    fragmentedRun,
-                    fragmentedTokenCount
-            );
-
-            fragmentedRun.setLength(0);
-            fragmentedTokenCount = 0;
-        }
-
-        addFragmentedCandidate(
-                candidates,
-                fragmentedRun,
-                fragmentedTokenCount
-        );
-
-        candidates.remove("");
-
-        return candidates;
-    }
-
-    private static void addNonBlankVariants(
-            Set<String> candidates,
-            String input
-    ) {
-        for (final String variant : normalizeVariants(input)) {
-            if (!variant.isBlank()) {
-                candidates.add(variant);
-            }
-        }
-    }
-
-    private static void addFragmentedCandidate(
-            Set<String> candidates,
-            StringBuilder fragmentedRun,
-            int tokenCount
-    ) {
-        if (tokenCount < 2) {
-            return;
-        }
-
-        addNonBlankVariants(candidates, fragmentedRun.toString());
+    /**
+     * The plain letters of a word, without any leetspeak or repeat collapsing, used for the allowlist.
+     * Collapsing would turn the slur into the allowed "niger", so the allowlist has to compare the raw spelling.
+     */
+    static String letters(String input) {
+        return NON_LETTERS.matcher(Normalizer.normalize(input.toLowerCase(Locale.ROOT), Normalizer.Form.NFKD)).replaceAll("");
     }
 
     private static char[] getReplacements(char current) {

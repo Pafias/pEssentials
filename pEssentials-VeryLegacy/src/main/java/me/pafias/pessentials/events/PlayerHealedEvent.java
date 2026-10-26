@@ -8,11 +8,16 @@ import org.jetbrains.annotations.NotNull;
 
 public class PlayerHealedEvent extends PlayerEvent {
 
-    private final HandlerList handlerList = new HandlerList();
+    // Bukkit finds the listeners through the static getHandlerList(), so this has to be shared by every instance
+    private static final HandlerList HANDLERS = new HandlerList();
 
     @Override
     public @NotNull HandlerList getHandlers() {
-        return handlerList;
+        return HANDLERS;
+    }
+
+    public static HandlerList getHandlerList() {
+        return HANDLERS;
     }
 
     private final CommandSender healer;

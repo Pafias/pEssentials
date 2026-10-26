@@ -65,6 +65,9 @@ public class ReplyCommand extends ICommand {
                     .append(colorize ? CC.a(message) : Component.text(message));
             sender.message(senderComponent);
 
+            if (target.isAfk())
+                sender.message(CC.a("&9&o" + target.getName() + " &7&ois AFK and may not respond."));
+
             // SocialSpy
             Tasks.runAsync(() -> {
                 final Component spyMessage = CC.a("&b&o[SocialSpy] &c&o" + sender.getName() + " &6&o-> &c&o" + target.getName() + "&6&o: ")

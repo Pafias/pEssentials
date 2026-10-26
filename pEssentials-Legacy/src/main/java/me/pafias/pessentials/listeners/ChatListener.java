@@ -11,6 +11,8 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 
+import java.util.UUID;
+
 public class ChatListener implements Listener {
 
     private final UserManager userManager;
@@ -38,7 +40,7 @@ public class ChatListener implements Listener {
         if ((user.isInStaffchat() && !startsWithEMark) || (startsWithHashtag && event.getPlayer().hasPermission(PERMISSION))) {
             final String format = staffchatFormat
                     .replace("{player}", user.getPlayer().getName())
-                    .replace("{message}", event.getMessage());
+                    .replace("{message}", event.getMessage().replace("%", "%%"));
             event.setFormat(LCC.t(format));
             event.getRecipients().clear();
             event.getRecipients().addAll(RandomUtils.getStaffOnline(PERMISSION));
@@ -53,11 +55,13 @@ public class ChatListener implements Listener {
 
     @EventHandler
     public void onBlockedChat(AsyncPlayerChatEvent event) {
-        if (!event.getPlayer().hasPermission("essentials.block.bypass")) {
-            for (final User user : userManager.getUsers().values()) {
-                if (user.getBlocking().contains(event.getPlayer().getUniqueId())) {
-                    event.getRecipients().remove(user.getPlayer());
-                }
+        final boolean bypassBlock = event.getPlayer().hasPermission("essentials.block.bypass");
+        final boolean bypassIgnore = event.getPlayer().hasPermission("essentials.ignore.bypass");
+        if (bypassBlock && bypassIgnore) return;
+        final UUID uuid = event.getPlayer().getUniqueId();
+        for (final User user : userManager.getUsers().values()) {
+            if ((!bypassBlock && user.getBlocking().contains(uuid)) || (!bypassIgnore && user.getIgnoring().contains(uuid))) {
+                event.getRecipients().remove(user.getPlayer());
             }
         }
     }

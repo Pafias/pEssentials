@@ -45,7 +45,8 @@ public class Reflection {
             final Object packet = constructor.newInstance(chatComponent, (byte) 2);
             sendPacket.invoke(nm, packet);
         } catch (Exception ex) {
-            ex.printStackTrace();
+            // No action bar before 1.8, so it goes to chat instead of getting lost
+            player.sendMessage(text);
         }
     }
 

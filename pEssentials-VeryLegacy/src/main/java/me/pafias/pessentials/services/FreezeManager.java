@@ -5,6 +5,7 @@ import me.pafias.pessentials.util.CC;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
@@ -35,6 +36,13 @@ public class FreezeManager implements Listener {
                 || event.getTo().getBlockZ() != event.getFrom().getBlockZ()) {
             event.setTo(event.getFrom());
         }
+    }
+
+    // LOW, before Redis restores a freeze at NORMAL, so whoever is frozen gets one reminder either way
+    @EventHandler(priority = EventPriority.LOW)
+    public void onJoin(PlayerJoinEvent event) {
+        if (frozen.contains(event.getPlayer().getUniqueId()))
+            event.getPlayer().sendMessage(CC.t("&cYou are still frozen. Do not log out."));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)

@@ -2,25 +2,63 @@ package me.pafias.pessentials.commands.modules;
 
 import me.pafias.pessentials.commands.ICommand;
 import me.pafias.pessentials.util.CC;
+import me.pafias.pessentials.util.RandomUtils;
+import me.pafias.pessentials.util.Flags;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
+import org.bukkit.entity.LightningStrike;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockIgniteEvent;
+import org.bukkit.event.entity.EntityCombustByEntityEvent;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
+import java.util.*;
 
-public class LightningCommand extends ICommand {
+public class LightningCommand extends ICommand implements Listener {
 
     public LightningCommand() {
-        super("lightning", "essentials.lightning", "Strike a lightning bolt!", "/lightning [player]", "strike");
+        super("lightning", "essentials.lightning", "Strike a lightning bolt!", "/lightning [player] [-f]", "strike");
+        plugin.getServer().getPluginManager().registerEvents(this, plugin);
+    }
+
+    // Strikes from this command that shouldn't set blocks or entities on fire
+    private final Set<UUID> fireless = new HashSet<>();
+
+    @EventHandler(ignoreCancelled = true)
+    public void onIgnite(BlockIgniteEvent event) {
+        if (event.getIgnitingEntity() != null && fireless.contains(event.getIgnitingEntity().getUniqueId()))
+            event.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onCombust(EntityCombustByEntityEvent event) {
+        if (fireless.contains(event.getCombuster().getUniqueId()))
+            event.setCancelled(true);
+    }
+
+    private void strike(Location location, boolean fire) {
+        final LightningStrike strike = location.getWorld().strikeLightning(location);
+        if (fire) return;
+        final UUID uuid = strike.getUniqueId();
+        fireless.add(uuid);
+        // A strike is gone well within 2 seconds, flashes included
+        plugin.getServer().getScheduler().runTaskLater(plugin, new Runnable() {
+            @Override
+            public void run() {
+                fireless.remove(uuid);
+            }
+        }, 40);
     }
 
     @Override
-    public void commandHandler(CommandSender sender, Command command, String label, String[] args) {
+    public void commandHandler(CommandSender sender, Command command, String label, String[] rawArgs) {
+        final Flags flags = Flags.parse(rawArgs);
+        final String[] args = flags.args();
+        final boolean fire = flags.has("f", "fire");
         if (args.length == 0) {
             if (!(sender instanceof Player)) {
                 sender.sendMessage(CC.t("&cOnly players"));
@@ -48,15 +86,14 @@ public class LightningCommand extends ICommand {
                 sender.sendMessage(CC.t("&cInvalid location to strike"));
                 return;
             }
-            location.getWorld().strikeLightning(location);
+            strike(location, fire);
         } else {
             final Player target = plugin.getServer().getPlayer(args[0]);
-            if (target == null) {
+            if (target == null || !RandomUtils.canSee(sender, target)) {
                 sender.sendMessage(CC.t("&cInvalid player"));
                 return;
             }
-            final Location location = target.getLocation();
-            location.getWorld().strikeLightning(location);
+            strike(target.getLocation(), fire);
         }
     }
 

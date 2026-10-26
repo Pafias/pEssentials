@@ -26,7 +26,7 @@ public class PAPIExpansion extends PlaceholderExpansion {
 
     @Override
     public @NotNull String getVersion() {
-        return "1.0.0";
+        return "1.1.0";
     }
 
     @Override
@@ -47,6 +47,8 @@ public class PAPIExpansion extends PlaceholderExpansion {
                 return String.valueOf(user.isFrozen());
             case "identity":
                 return String.valueOf(user.hasIdentity());
+            case "afk":
+                return String.valueOf(user.isAfk());
         }
         return null;
     }

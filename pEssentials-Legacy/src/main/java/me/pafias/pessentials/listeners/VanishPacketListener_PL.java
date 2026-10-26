@@ -29,16 +29,18 @@ public class VanishPacketListener_PL extends PacketAdapter implements VanishPack
         try {
             final WrappedServerPing ping = event.getPacket().getServerPings().read(0);
 
-            final List<WrappedGameProfile> players = new ArrayList<>(ping.getPlayers());
-            if (players == null || players.isEmpty()) return;
+            if (ping.getPlayers() != null) {
+                final List<WrappedGameProfile> players = new ArrayList<>(ping.getPlayers());
+                final Iterator<WrappedGameProfile> iterator = players.iterator();
+                while (iterator.hasNext()) {
+                    final WrappedGameProfile profile = iterator.next();
+                    final UUID uuid = profile.getUUID();
 
-            final Iterator<WrappedGameProfile> iterator = players.iterator();
-            while (iterator.hasNext()) {
-                final WrappedGameProfile profile = iterator.next();
-                final UUID uuid = profile.getUUID();
-
-                if (vanishManager.getVanishedPlayers().contains(uuid))
-                    iterator.remove();
+                    if (vanishManager.getVanishedPlayers().contains(uuid))
+                        iterator.remove();
+                }
+                // The list is a copy, so it has to be put back
+                ping.setPlayers(players);
             }
 
             final int online = ping.getPlayersOnline();

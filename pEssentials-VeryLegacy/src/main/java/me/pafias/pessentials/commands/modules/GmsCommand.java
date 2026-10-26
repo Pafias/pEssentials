@@ -2,23 +2,26 @@ package me.pafias.pessentials.commands.modules;
 
 import me.pafias.pessentials.commands.ICommand;
 import me.pafias.pessentials.util.CC;
+import me.pafias.pessentials.util.RandomUtils;
+import me.pafias.pessentials.util.Flags;
 import org.bukkit.GameMode;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
 public class GmsCommand extends ICommand {
 
     public GmsCommand() {
-        super("gms", "essentials.gamemode", "Gamemode survival", "/gms [player]", "gm0");
+        super("gms", "essentials.gamemode", "Gamemode survival", "/gms [player] [-s]", "gm0");
     }
 
     @Override
-    public void commandHandler(CommandSender sender, Command command, String label, String[] args) {
+    public void commandHandler(CommandSender sender, Command command, String label, String[] rawArgs) {
+        final Flags flags = Flags.parse(rawArgs);
+        final String[] args = flags.args();
         if (!(sender instanceof Player)) {
             sender.sendMessage(CC.t("&cOnly players!"));
             return;
@@ -36,7 +39,7 @@ public class GmsCommand extends ICommand {
                 sender.sendMessage(CC.t("&cYou do not have permission to change other players' gamemodes!"));
                 return;
             }
-            boolean silent = Arrays.asList(args).contains("-s");
+            boolean silent = flags.has("s", "silent");
             if (args[0].equalsIgnoreCase("@a") || args[0].equalsIgnoreCase("*"))
                 for (Player p : plugin.getServer().getOnlinePlayers()) {
                     p.setGameMode(GameMode.SURVIVAL);
@@ -45,7 +48,7 @@ public class GmsCommand extends ICommand {
                 }
             else {
                 final Player target = plugin.getServer().getPlayer(args[0]);
-                if (target == null) {
+                if (target == null || !RandomUtils.canSee(sender, target)) {
                     sender.sendMessage(CC.t("&cPlayer not found!"));
                     return;
                 }

@@ -56,4 +56,9 @@ public class ConsoleUser implements Messageable {
         return true;
     }
 
+    @Override
+    public boolean isAfk() {
+        return false;
+    }
+
 }

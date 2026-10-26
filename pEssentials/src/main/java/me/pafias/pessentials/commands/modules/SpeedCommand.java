@@ -3,22 +3,29 @@ package me.pafias.pessentials.commands.modules;
 import me.pafias.pessentials.commands.ICommand;
 import me.pafias.pessentials.util.RandomUtils;
 import me.pafias.putils.CC;
+import me.pafias.putils.args.ArgParser;
+import me.pafias.putils.args.Option;
+import me.pafias.putils.args.ParsedArgs;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
 public class SpeedCommand extends ICommand {
 
+    private static final ArgParser PARSER = new ArgParser(Option.flag('s', "silent", "Don't notify the target"));
+
     public SpeedCommand() {
-        super("speed", "essentials.speed", "Change walk/fly speed", "/speed <multiplier>/reset [player]");
+        super("speed", "essentials.speed", "Change walk/fly speed", "/speed <multiplier>/reset [player] [-s]");
     }
 
     @Override
-    public void commandHandler(CommandSender sender, Command command, String label, String[] args) {
+    public void commandHandler(CommandSender sender, Command command, String label, String[] rawArgs) {
+        final ParsedArgs parsed = PARSER.parse(rawArgs);
+        final String[] args = parsed.toArray();
+        final boolean silent = parsed.has("silent");
         if (args.length == 0) {
             if (!(sender instanceof Player player)) {
                 sender.sendMessage(CC.t("&cOnly players!"));
@@ -59,12 +66,12 @@ public class SpeedCommand extends ICommand {
                     speed = getMoveSpeed(args[0]);
                 if (flying) {
                     target.setFlySpeed(getRealMoveSpeed(speed, flying));
-                    if(!Arrays.asList(args).contains("-s"))
+                    if(!silent)
                         target.sendMessage(CC.t("&6Your fly speed multiplier is now &7" + speed));
                     sender.sendMessage(CC.t("&6Changed players' fly speed multiplier to &7" + speed));
                 } else {
                     target.setWalkSpeed(getRealMoveSpeed(speed, flying));
-                    if(!Arrays.asList(args).contains("-s"))
+                    if(!silent)
                         target.sendMessage(CC.t("&6Your walk speed multiplier is now &7" + speed));
                     sender.sendMessage(CC.t("&6Changed players' walk speed multiplier to &7" + speed));
                 }
@@ -74,9 +81,7 @@ public class SpeedCommand extends ICommand {
 
     @Override
     public List<String> tabHandler(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length == 2)
-            return RandomUtils.tabCompletePlayers(sender, args[1]);
-        else return Collections.emptyList();
+        return PARSER.complete(sender, args, (index, current) -> index == 1 ? RandomUtils.tabCompletePlayers(sender, current) : Collections.emptyList());
     }
 
     private float getMoveSpeed(final String moveSpeed) {

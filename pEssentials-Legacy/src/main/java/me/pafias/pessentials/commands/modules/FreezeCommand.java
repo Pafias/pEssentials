@@ -1,10 +1,13 @@
 package me.pafias.pessentials.commands.modules;
 
+import me.pafias.pessentials.commands.CommonOptions;
 import me.pafias.pessentials.commands.ICommand;
 import me.pafias.pessentials.events.PlayerFrozenEvent;
 import me.pafias.pessentials.objects.User;
 import me.pafias.pessentials.util.RandomUtils;
 import me.pafias.putils.LCC;
+import me.pafias.putils.args.ArgParser;
+import me.pafias.putils.args.ParsedArgs;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -15,14 +18,18 @@ import java.util.List;
 
 public class FreezeCommand extends ICommand {
 
+    private static final ArgParser PARSER = new ArgParser(CommonOptions.silent());
+
     public FreezeCommand() {
-        super("freeze", "essentials.freeze", "Freeze someone", "/freeze <player>");
+        super("freeze", "essentials.freeze", "Freeze someone", "/freeze <player> [-s]");
     }
 
     @Override
-    public void commandHandler(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
+    public void commandHandler(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] rawArgs) {
+        final ParsedArgs parsed = PARSER.parse(rawArgs);
+        final String[] args = parsed.toArray();
         if (args.length < 1) {
-            sender.sendMessage(LCC.tf("&c/%s <player>", label));
+            sender.sendMessage(LCC.tf("&c/%s <player> [-s]", label));
             return;
         }
         final User target = plugin.getSM().getUserManager().getUser(args[0]);
@@ -35,18 +42,18 @@ public class FreezeCommand extends ICommand {
             return;
         }
         target.setFrozen(true);
-        target.getPlayer().sendMessage("");
-        target.getPlayer().sendMessage(LCC.tf("&cYou were frozen by &a%s", sender.getName()));
-        target.getPlayer().sendMessage("");
+        if (!parsed.has("silent")) {
+            target.getPlayer().sendMessage("");
+            target.getPlayer().sendMessage(LCC.tf("&cYou were frozen by &a%s", sender.getName()));
+            target.getPlayer().sendMessage("");
+        }
         sender.sendMessage(LCC.tf("&aYou froze &c%s", target.getRealName()));
         plugin.getServer().getPluginManager().callEvent(new PlayerFrozenEvent(target, sender));
     }
 
     @Override
     public List<String> tabHandler(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length == 1)
-            return RandomUtils.tabCompletePlayers(sender, args[0]);
-        else return Collections.emptyList();
+        return PARSER.complete(sender, args, (index, current) -> index == 0 ? RandomUtils.tabCompletePlayers(sender, current) : Collections.emptyList());
     }
 
 }

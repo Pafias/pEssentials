@@ -1,6 +1,7 @@
 package me.pafias.pessentials.util;
 
 import me.pafias.pessentials.pEssentials;
+import org.bukkit.Server;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -19,6 +20,24 @@ public class RandomUtils {
                 staffOnline.add(p);
         }
         return staffOnline;
+    }
+
+    /**
+     * Whether the whole server is shutting down, as opposed to only plugins being reloaded.
+     * Only newer Paper has an API for it, older servers are asked through their internals.
+     */
+    public static boolean isServerStopping() {
+        final Server server = plugin.getServer();
+        try {
+            return (Boolean) server.getClass().getMethod("isStopping").invoke(server);
+        } catch (Throwable ignored) {
+        }
+        try {
+            final Object minecraftServer = server.getClass().getMethod("getServer").invoke(server);
+            return !(Boolean) minecraftServer.getClass().getMethod("isRunning").invoke(minecraftServer);
+        } catch (Throwable ignored) {
+        }
+        return false;
     }
 
     public static boolean containsIgnoreCase(Collection<String> collection, String s) {

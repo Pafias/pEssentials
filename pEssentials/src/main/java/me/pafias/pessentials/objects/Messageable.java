@@ -17,4 +17,6 @@ public interface Messageable {
     boolean canBypassMsgtoggle();
 
     boolean canColorize();
+
+    boolean isAfk();
 }

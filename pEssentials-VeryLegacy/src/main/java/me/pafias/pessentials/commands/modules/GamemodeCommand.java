@@ -2,6 +2,8 @@ package me.pafias.pessentials.commands.modules;
 
 import me.pafias.pessentials.commands.ICommand;
 import me.pafias.pessentials.util.CC;
+import me.pafias.pessentials.util.RandomUtils;
+import me.pafias.pessentials.util.Flags;
 import org.bukkit.GameMode;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -12,7 +14,7 @@ import java.util.*;
 public class GamemodeCommand extends ICommand {
 
     public GamemodeCommand() {
-        super("gamemode", "essentials.gamemode", "Gamemode", "/gamemode <gamemode> [player]", "gm");
+        super("gamemode", "essentials.gamemode", "Gamemode", "/gamemode <gamemode> [player] [-s]", "gm");
     }
 
     public final static Map<GameMode, String> gamemodePermissions = new HashMap<>();
@@ -23,7 +25,9 @@ public class GamemodeCommand extends ICommand {
     }
 
     @Override
-    public void commandHandler(CommandSender sender, Command command, String label, String[] args) {
+    public void commandHandler(CommandSender sender, Command command, String label, String[] rawArgs) {
+        final Flags flags = Flags.parse(rawArgs);
+        final String[] args = flags.args();
         if (args.length == 0) {
             sender.sendMessage(CC.t("&c/" + label + " <gamemode> [player]"));
             return;
@@ -45,7 +49,7 @@ public class GamemodeCommand extends ICommand {
                     sender.sendMessage(CC.t("&cYou do not have permission to change other players' gamemodes!"));
                     return;
                 }
-                final boolean silent = Arrays.asList(args).contains("-s");
+                final boolean silent = flags.has("s", "silent");
                 if (args[1].equalsIgnoreCase("@a") || args[1].equalsIgnoreCase("*")) {
                     for (Player p : plugin.getServer().getOnlinePlayers()) {
                         p.setGameMode(gamemode);
@@ -54,7 +58,7 @@ public class GamemodeCommand extends ICommand {
                     }
                 } else {
                     final Player target = plugin.getServer().getPlayer(args[1]);
-                    if (target == null) {
+                    if (target == null || !RandomUtils.canSee(sender, target)) {
                         sender.sendMessage(CC.t("&cPlayer not found!"));
                         return;
                     }

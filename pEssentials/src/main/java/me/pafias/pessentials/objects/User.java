@@ -2,45 +2,41 @@ package me.pafias.pessentials.objects;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
 import lombok.Getter;
-import lombok.Setter;
 import me.pafias.pessentials.pEssentials;
+import me.pafias.pessentials.redis.RedisStore;
+import me.pafias.pessentials.services.AfkManager;
 import me.pafias.pessentials.services.FreezeManager;
 import me.pafias.pessentials.services.VanishManager;
 import me.pafias.putils.CC;
 import me.pafias.putils.Tasks;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Particle;
 import org.bukkit.entity.Player;
-import org.bukkit.persistence.PersistentDataContainer;
-import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.Unmodifiable;
 
-import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class User implements Messageable {
 
     private final pEssentials plugin = pEssentials.get();
     private final VanishManager vanishManager = plugin.getSM().getVanishManager();
     private final FreezeManager freezeManager = plugin.getSM().getFreezeManager();
+    private final AfkManager afkManager = plugin.getSM().getAfkManager();
+    private final RedisStore redisStore = plugin.getSM().getRedisStore();
 
 
     @Getter
     private final Player player;
     private final UUID uuid;
 
-    @Getter
-    private final PersistentDataContainer dataContainer;
-
     public boolean movingEntity;
     public Location lastLocation;
+    public UUID selectedEntity;
 
     @Getter
-    @Setter
     private boolean inStaffchat;
 
     private final PlayerProfile profile;
@@ -50,30 +46,20 @@ public class User implements Messageable {
     @Getter
     private BukkitTask freezeTask;
 
-    @Setter
     @Getter
     private boolean blockingPMs;
 
-    private final Set<UUID> blocking = new HashSet<>();
-    private static final NamespacedKey BLOCKING_KEY =
-            new NamespacedKey(pEssentials.get(), "blocking");
+    // Concurrent, as chat reads these from the async chat thread
+    private final Set<UUID> blocking = ConcurrentHashMap.newKeySet();
 
-    private final Set<UUID> ignoring = new HashSet<>();
-    private static final NamespacedKey IGNORING_KEY =
-            new NamespacedKey(pEssentials.get(), "ignoring");
+    private final Set<UUID> ignoring = ConcurrentHashMap.newKeySet();
 
     @Getter
-    @Setter
     private boolean spyingDms;
 
     public User(Player player) {
         this.player = player;
         this.uuid = player.getUniqueId();
-
-        dataContainer = player.getPersistentDataContainer();
-
-        loadUUIDs(BLOCKING_KEY, blocking);
-        loadUUIDs(IGNORING_KEY, ignoring);
 
         profile = player.getPlayerProfile();
     }
@@ -144,22 +130,16 @@ public class User implements Messageable {
         plugin.getSM().getUserManager().updateNameIndex(uuid, oldName, getName());
     }
 
-    public void crash() {
-        try {
-            final Location location = player.getEyeLocation();
-            for (int i = 0; i < 500; i++)
-                player.spawnParticle(Particle.CRIT, location.getX(), location.getY(), location.getZ(), Integer.MAX_VALUE);
-        } catch (Throwable e) {
-            throw new IllegalStateException("This server version does not support this feature!", e);
-        }
-    }
-
     public boolean isVanished() {
         return vanishManager.isVanished(player);
     }
 
     public boolean isFrozen() {
         return freezeManager.getFrozenUsers().contains(player.getUniqueId());
+    }
+
+    public boolean isAfk() {
+        return afkManager.isAfk(player);
     }
 
     public void setFrozen(boolean frozen) {
@@ -169,10 +149,12 @@ public class User implements Messageable {
         }
 
         if (!frozen) {
+            redisStore.setFlag(uuid, RedisStore.Flag.FROZEN, false);
             freezeManager.removeFrozen(player);
             return;
         }
 
+        redisStore.setFlag(uuid, RedisStore.Flag.FROZEN, true);
         freezeManager.applyFrozen(player);
         freezeTask = Tasks.runRepeatingSync(0, 40, () -> {
             player.sendActionBar(CC.t("&c&lYou are frozen! Do not log out."));
@@ -206,15 +188,15 @@ public class User implements Messageable {
 
     public void addBlocking(UUID uuid) {
         // Blocking and ignoring are mutually exclusive
-        ignoring.remove(uuid);
-        saveUUIDs(IGNORING_KEY, ignoring);
+        if (ignoring.remove(uuid))
+            redisStore.removeFromList(this.uuid, RedisStore.PlayerList.IGNORING, uuid);
         blocking.add(uuid);
-        saveUUIDs(BLOCKING_KEY, blocking);
+        redisStore.addToList(this.uuid, RedisStore.PlayerList.BLOCKING, uuid);
     }
 
     public void removeBlocking(UUID uuid) {
         blocking.remove(uuid);
-        saveUUIDs(BLOCKING_KEY, blocking);
+        redisStore.removeFromList(this.uuid, RedisStore.PlayerList.BLOCKING, uuid);
     }
 
     @Unmodifiable
@@ -224,36 +206,38 @@ public class User implements Messageable {
 
     public void addIgnoring(UUID uuid) {
         // Blocking and ignoring are mutually exclusive
-        blocking.remove(uuid);
-        saveUUIDs(BLOCKING_KEY, blocking);
+        if (blocking.remove(uuid))
+            redisStore.removeFromList(this.uuid, RedisStore.PlayerList.BLOCKING, uuid);
         ignoring.add(uuid);
-        saveUUIDs(IGNORING_KEY, ignoring);
+        redisStore.addToList(this.uuid, RedisStore.PlayerList.IGNORING, uuid);
     }
 
     public void removeIgnoring(UUID uuid) {
         ignoring.remove(uuid);
-        saveUUIDs(IGNORING_KEY, ignoring);
+        redisStore.removeFromList(this.uuid, RedisStore.PlayerList.IGNORING, uuid);
     }
 
-    private void loadUUIDs(NamespacedKey key, Set<UUID> set) {
-        final String data = dataContainer.getOrDefault(key, PersistentDataType.STRING, "");
-        if (!data.isBlank()) {
-            for (String id : data.split(","))
-                set.add(UUID.fromString(id));
-        }
+    public void setInStaffchat(boolean inStaffchat) {
+        this.inStaffchat = inStaffchat;
+        redisStore.setFlag(uuid, RedisStore.Flag.STAFFCHAT, inStaffchat);
     }
 
-    private void saveUUIDs(NamespacedKey key, Set<UUID> set) {
-        if (set.isEmpty()) {
-            dataContainer.remove(key);
-            return;
-        }
-        final StringBuilder sb = new StringBuilder();
-        for (final UUID id : set) {
-            if (sb.length() > 0) sb.append(",");
-            sb.append(id);
-        }
-        dataContainer.set(key, PersistentDataType.STRING, sb.toString());
+    public void setBlockingPMs(boolean blockingPMs) {
+        this.blockingPMs = blockingPMs;
+        redisStore.setFlag(uuid, RedisStore.Flag.MSGTOGGLE, blockingPMs);
+    }
+
+    public void setSpyingDms(boolean spyingDms) {
+        this.spyingDms = spyingDms;
+        redisStore.setFlag(uuid, RedisStore.Flag.SOCIALSPY, spyingDms);
+    }
+
+    /**
+     * Puts back the block and ignore lists remembered from an earlier session, without saving them again.
+     */
+    public void restoreLists(Set<UUID> blocking, Set<UUID> ignoring) {
+        this.blocking.addAll(blocking);
+        this.ignoring.addAll(ignoring);
     }
 
 }

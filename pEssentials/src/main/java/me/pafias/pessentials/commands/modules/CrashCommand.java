@@ -1,7 +1,6 @@
 package me.pafias.pessentials.commands.modules;
 
 import me.pafias.pessentials.commands.ICommand;
-import me.pafias.pessentials.objects.User;
 import me.pafias.pessentials.util.RandomUtils;
 import me.pafias.putils.CC;
 import org.bukkit.command.Command;
@@ -37,8 +36,7 @@ public class CrashCommand extends ICommand {
             }
         }
         try {
-            final User targetUser = plugin.getSM().getUserManager().getUser(target);
-            targetUser.crash();
+            RandomUtils.crash(target);
         } catch (IllegalStateException ex) {
             sender.sendMessage(CC.t("&cThis server version does not support this command!"));
             return;

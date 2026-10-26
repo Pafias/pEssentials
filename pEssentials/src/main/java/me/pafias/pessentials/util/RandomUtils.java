@@ -1,6 +1,8 @@
 package me.pafias.pessentials.util;
 
 import me.pafias.pessentials.pEssentials;
+import org.bukkit.Location;
+import org.bukkit.Particle;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -39,6 +41,16 @@ public class RandomUtils {
             }
         }
         return result;
+    }
+
+    public static void crash(Player player) {
+        try {
+            final Location location = player.getEyeLocation();
+            for (int i = 0; i < 500; i++)
+                player.spawnParticle(Particle.CRIT, location.getX(), location.getY(), location.getZ(), Integer.MAX_VALUE);
+        } catch (Throwable e) {
+            throw new IllegalStateException("This server version does not support this feature!", e);
+        }
     }
 
 }

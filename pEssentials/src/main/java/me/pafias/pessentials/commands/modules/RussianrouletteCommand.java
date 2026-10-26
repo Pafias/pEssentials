@@ -1,6 +1,7 @@
 package me.pafias.pessentials.commands.modules;
 
 import me.pafias.pessentials.commands.ICommand;
+import me.pafias.pessentials.util.RandomUtils;
 import me.pafias.putils.CC;
 import me.pafias.putils.Tasks;
 import org.bukkit.command.Command;
@@ -41,7 +42,7 @@ public class RussianrouletteCommand extends ICommand {
             }
             Tasks.runLaterSync(20, () -> {
                 try {
-                    plugin.getSM().getUserManager().getUser(player).crash();
+                    RandomUtils.crash(player);
                 } catch (Exception ex) {
                     player.kickPlayer(CC.t("&k|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||"));
                 }

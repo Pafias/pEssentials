@@ -2,9 +2,15 @@ package me.pafias.pessentials.listeners;
 
 import lombok.Getter;
 import lombok.Setter;
+import me.pafias.pessentials.chatfilter.BlacklistedWord;
+import me.pafias.pessentials.chatfilter.ChatFilter;
+import me.pafias.pessentials.objects.User;
 import me.pafias.pessentials.pEssentials;
 import me.pafias.pessentials.util.CC;
+import me.pafias.pessentials.util.ChatUtil;
+import me.pafias.pessentials.util.RandomUtils;
 import me.pafias.pessentials.util.Tasks;
+import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -15,9 +21,9 @@ import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
 import javax.annotation.RegEx;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.logging.Level;
 
 public class BadPeopleListener implements Listener {
@@ -35,7 +41,36 @@ public class BadPeopleListener implements Listener {
         usernameRegex = config.getString("username_regex");
         regex1 = config.getString("anti_advertising.regex1");
         regex2 = config.getString("anti_advertising.regex2");
+
+        chatFilterEnabled = config.getBoolean("chat_filter.enabled", false);
+        chatFilterShadowDisallow = config.getBoolean("chat_filter.shadow_disallow");
+        chatFilterNotifyStaff = config.getBoolean("chat_filter.notify_staff", true);
+        chatFilter = new ChatFilter(config.getConfigurationSection("chat_filter"), plugin.getLogger());
+
+        autoMuteEnabled = config.getBoolean("chat_filter.auto_mute.enabled");
+        autoMuteAttempts = Math.max(1, config.getInt("chat_filter.auto_mute.attempts", 3));
+        autoMuteWindow = config.getLong("chat_filter.auto_mute.window_seconds", 300) * 1000;
+        autoMuteDuration = config.getLong("chat_filter.auto_mute.mute_seconds", 300) * 1000;
+        final Set<String> blockedCommands = new HashSet<>();
+        for (final String blocked : config.getStringList("chat_filter.auto_mute.blocked_commands"))
+            blockedCommands.add(blocked.toLowerCase(Locale.ROOT));
+        autoMuteBlockedCommands = Collections.unmodifiableSet(blockedCommands);
+        mutedBypassMessage = config.getString("chat_filter.auto_mute.muted_bypass_message",
+                "&cYou are muted, and trying to get around the filter won't help you.");
     }
+
+    private final boolean chatFilterEnabled, chatFilterShadowDisallow, chatFilterNotifyStaff;
+    private final ChatFilter chatFilter;
+
+    private final boolean autoMuteEnabled;
+    private final int autoMuteAttempts;
+    private final long autoMuteWindow, autoMuteDuration;
+    private final Set<String> autoMuteBlockedCommands;
+    private final String mutedBypassMessage;
+
+    // Chat events are async, so these need to be thread safe
+    private final ConcurrentMap<UUID, Deque<Long>> filterAttempts = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> filterMutes = new ConcurrentHashMap<>();
 
     @RegEx
     private final String usernameRegex;
@@ -51,6 +86,131 @@ public class BadPeopleListener implements Listener {
     private int MAX_MESSAGES = 12;
     private long TIME_PERIOD = 5000;
     private long MUTE_DURATION = 10000;
+
+    private static final String PERMISSION = "essentials.staffchat";
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onMutedChat(AsyncPlayerChatEvent event) {
+        final Player player = event.getPlayer();
+        final long remaining = remainingMute(player.getUniqueId());
+        if (remaining <= 0) return;
+        event.setCancelled(true);
+
+        // Still trying blocked words while muted gets the pointed treatment instead of the timer
+        if (chatFilter.findBlacklistedWord(event.getMessage()) != null) {
+            final User user = plugin.getSM().getUserManager().getUser(player);
+            try {
+                user.crash();
+            } catch (Throwable t) {
+                player.sendMessage(CC.t(mutedBypassMessage));
+            }
+        } else
+            player.sendMessage(CC.t("&cYou are muted for another " + formatDuration(remaining) + "."));
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onMutedCommand(PlayerCommandPreprocessEvent event) {
+        String command = event.getMessage().substring(1).split(" ", 2)[0].toLowerCase(Locale.ROOT);
+        // minecraft:msg, essentials:tell, ...
+        command = command.substring(command.indexOf(':') + 1);
+        if (!autoMuteBlockedCommands.contains(command)) return;
+        final long remaining = remainingMute(event.getPlayer().getUniqueId());
+        if (remaining <= 0) return;
+        event.setCancelled(true);
+        event.getPlayer().sendMessage(CC.t("&cYou are muted for another " + formatDuration(remaining) + "."));
+    }
+
+    /**
+     * Puts back a mute remembered from an earlier session, so logging out or switching servers doesn't get around it.
+     */
+    public void restoreMute(Player player, long mutedUntil) {
+        final long remaining = mutedUntil - System.currentTimeMillis();
+        if (remaining <= 0) return;
+        filterMutes.put(player.getUniqueId(), mutedUntil);
+        player.sendMessage(CC.t("&cYou are still muted for another " + formatDuration(remaining) + "."));
+    }
+
+    private long remainingMute(UUID uuid) {
+        final Long until = filterMutes.get(uuid);
+        if (until == null) return 0;
+        final long remaining = until - System.currentTimeMillis();
+        if (remaining <= 0)
+            filterMutes.remove(uuid);
+        return remaining;
+    }
+
+    /**
+     * Counts a blocked message and mutes the player once they hit the limit within the time window.
+     */
+    private void recordFilterAttempt(Player player) {
+        final long now = System.currentTimeMillis();
+        Deque<Long> attempts = filterAttempts.get(player.getUniqueId());
+        if (attempts == null) {
+            final Deque<Long> created = new ArrayDeque<>();
+            attempts = filterAttempts.putIfAbsent(player.getUniqueId(), created);
+            if (attempts == null) attempts = created;
+        }
+        synchronized (attempts) {
+            attempts.addLast(now);
+            while (!attempts.isEmpty() && attempts.peekFirst() < now - autoMuteWindow)
+                attempts.pollFirst();
+            if (attempts.size() < autoMuteAttempts) return;
+            attempts.clear();
+        }
+
+        filterMutes.put(player.getUniqueId(), now + autoMuteDuration);
+        plugin.getSM().getRedisStore().setMutedUntil(player.getName(), now + autoMuteDuration);
+        final String duration = formatDuration(autoMuteDuration);
+        player.sendMessage(CC.t("&cYou have been muted for " + duration + " for repeatedly trying to bypass the chat filter."));
+
+        final String notification = CC.t("&cPlayer &b" + player.getName() + " &chas been muted for " + duration + " for repeatedly trying to bypass the chat filter.");
+        Bukkit.getConsoleSender().sendMessage(notification);
+        if (chatFilterNotifyStaff)
+            for (Player staff : RandomUtils.getStaffOnline(PERMISSION))
+                staff.sendMessage(notification);
+    }
+
+    private static String formatDuration(long millis) {
+        final long seconds = (millis + 999) / 1000;
+        if (seconds < 60) return seconds + "s";
+        return seconds % 60 == 0 ? (seconds / 60) + "m" : (seconds / 60) + "m " + (seconds % 60) + "s";
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onProfanity(AsyncPlayerChatEvent event) {
+        if (!chatFilterEnabled) return;
+
+        final Player player = event.getPlayer();
+
+        if (player.hasPermission("essentials.bypass.chatfilter"))
+            return;
+
+        final String original = event.getMessage();
+        final BlacklistedWord match = chatFilter.findBlacklistedWord(original);
+
+        if (match != null) {
+            if (chatFilterShadowDisallow) {
+                event.getRecipients().retainAll(Collections.singleton(player));
+            } else {
+                event.setCancelled(true);
+                player.sendMessage(CC.t("&cYou cannot say that!"));
+            }
+
+            if (chatFilterNotifyStaff) {
+                Bukkit.getConsoleSender().sendMessage(CC.t("&cPlayer &b" + player.getName() + " &ctried using a blacklisted word: &e" + match.original() + " &7&o(") + original + CC.t("&7&o)"));
+                // The message itself is only shown on hover, sent as raw JSON chat since there's no chat component API yet
+                final String json = "{\"text\":" + ChatUtil.jsonString(CC.t("&cPlayer &b" + player.getName() + " &ctried using a blacklisted word. "))
+                        + ",\"extra\":[{\"text\":" + ChatUtil.jsonString(CC.t("&7&ohover to see"))
+                        + ",\"hoverEvent\":{\"action\":\"show_text\",\"value\":" + ChatUtil.jsonString(original) + "}}]}";
+                for (Player staff : RandomUtils.getStaffOnline(PERMISSION))
+                    if (!ChatUtil.sendJson(staff, json))
+                        staff.sendMessage(CC.t("&cPlayer &b" + player.getName() + " &ctried using a blacklisted word: &7&o") + original);
+            }
+
+            if (autoMuteEnabled)
+                recordFilterAttempt(player);
+        }
+    }
 
     private boolean isValidUsername(String username) {
         if (username.length() < 2 || username.length() > 16)

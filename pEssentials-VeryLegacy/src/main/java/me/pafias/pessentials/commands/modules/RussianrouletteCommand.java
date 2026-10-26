@@ -15,7 +15,10 @@ public class RussianrouletteCommand extends ICommand {
 
     public RussianrouletteCommand() {
         super("russianroulette", "essentials.russianroulette", "Russian roulette!", "/russianroulette [chance]");
+        cooldownTicks = plugin.getConfig().getInt("russian_roulette_cooldown_seconds", 30) * 20L;
     }
+
+    private final long cooldownTicks;
 
     private final Set<UUID> cooldown = new HashSet<>();
 
@@ -47,7 +50,7 @@ public class RussianrouletteCommand extends ICommand {
         } else {
             sender.sendMessage(CC.t("&aPhew! You survived."));
             cooldown.add(((Player) sender).getUniqueId());
-            Tasks.runLaterAsync(600, new BukkitRunnable() {
+            Tasks.runLaterAsync(cooldownTicks, new BukkitRunnable() {
                 @Override
                 public void run() {
                     cooldown.remove(((Player) sender).getUniqueId());

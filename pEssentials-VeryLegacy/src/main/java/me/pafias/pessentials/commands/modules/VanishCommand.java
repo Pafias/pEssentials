@@ -2,6 +2,7 @@ package me.pafias.pessentials.commands.modules;
 
 import me.pafias.pessentials.commands.ICommand;
 import me.pafias.pessentials.util.CC;
+import me.pafias.pessentials.util.Flags;
 import me.pafias.pessentials.util.Tasks;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -15,11 +16,13 @@ import java.util.Set;
 public class VanishCommand extends ICommand {
 
     public VanishCommand() {
-        super("vanish", "essentials.vanish", "Vanish", "/vanish [player]", "v");
+        super("vanish", "essentials.vanish", "Vanish", "/vanish [player|list] [--on] [--off] [-s]", "v");
     }
 
     @Override
-    public void commandHandler(final CommandSender sender, Command command, String label, String[] args) {
+    public void commandHandler(final CommandSender sender, Command command, String label, String[] rawArgs) {
+        final Flags flags = Flags.parse(rawArgs);
+        final String[] args = flags.args();
         Player player;
         if (args.length < 1) {
             if (!(sender instanceof Player)) {
@@ -54,7 +57,7 @@ public class VanishCommand extends ICommand {
             sender.sendMessage(CC.t("&cInvalid player!"));
             return;
         }
-        handle(player, sender);
+        handle(player, sender, flags);
     }
 
     @Override
@@ -73,15 +76,21 @@ public class VanishCommand extends ICommand {
         } else return Collections.emptyList();
     }
 
-    private void handle(Player player, CommandSender sender) {
-        if (plugin.getSM().getVanishManager().isVanished(player)) {
-            plugin.getSM().getVanishManager().unvanish(player);
+    private void handle(Player player, CommandSender sender, Flags flags) {
+        final boolean vanished = plugin.getSM().getVanishManager().isVanished(player);
+        final boolean vanish = flags.toggle(vanished);
+        // Only tell someone else when they are vanished by another player
+        final boolean silent = flags.has("s", "silent") && sender != player;
+        if (vanished && !vanish) {
+            plugin.getSM().getVanishManager().unvanish(player, silent);
             if (sender != player)
                 sender.sendMessage(CC.t("&6Vanish for &d" + player.getName() + "&6: &cOFF"));
-        } else {
-            plugin.getSM().getVanishManager().vanish(player);
+        } else if (!vanished && vanish) {
+            plugin.getSM().getVanishManager().vanish(player, silent);
             if (sender != player)
                 sender.sendMessage(CC.t("&6Vanish for &d" + player.getName() + "&6: &aON"));
+        } else {
+            sender.sendMessage(CC.t("&6Vanish for &d" + player.getName() + "&6 is already " + (vanished ? "&aON" : "&cOFF")));
         }
 
     }

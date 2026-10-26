@@ -14,7 +14,10 @@ public class ReplyCommand extends ICommand {
 
     public ReplyCommand() {
         super("reply", null, "Reply", "/r <message>", "r");
+        privateMessagingPreview = getPlugin().getConfig().getBoolean("private_messaging_preview", false);
     }
+
+    private final boolean privateMessagingPreview;
 
     @Override
     public void commandHandler(CommandSender commandSender, Command command, String label, String[] args) {
@@ -40,21 +43,34 @@ public class ReplyCommand extends ICommand {
                 commandSender.sendMessage(LCC.t("&cThat player has private messages turned off."));
                 return;
             }
+            if (target.isBlockingPMsFrom(sender) && !sender.canBypassBlock()) {
+                commandSender.sendMessage(LCC.t("&cYou cannot message this player."));
+                return;
+            }
             final StringBuilder sb = new StringBuilder();
             for (String arg : args) sb.append(arg).append(" ");
             final String message = sb.toString();
-            if (!target.isBlockingPMsFrom(sender) || sender.canBypassBlock())
-                target.message(true, "&e[Tell] &c" + sender.getName() + "&6: &r" + message);
-            sender.message(true, "&e[Tell] &c" + sender.getName() + " &6-> &c" + target.getName() + " &6: &r" + message);
+            final boolean colorize = sender.canColorize();
+
+            if (!target.isIgnoringPMsFrom(sender) || sender.canBypassIgnore())
+                target.message(false, TellCommand.format("&e[Tell] &c" + sender.getName() + "&6: ", message, colorize));
+            sender.message(false, TellCommand.format("&e[Tell] &c" + sender.getName() + " &6-> &c" + target.getName() + "&6: ", message, colorize));
+            if (target.isAfk())
+                sender.message(true, "&9&o" + target.getName() + " &7&ois AFK and may not respond.");
+
+            TellCommand.spy(sender, target, message, colorize);
         }
     }
 
     @Override
     public List<String> tabHandler(CommandSender sender, Command command, String label, String[] args) {
-        final String message = String.join(" ", args).trim();
-        if (message.isEmpty())
+        if (privateMessagingPreview) {
+            final String message = String.join(" ", args).trim();
+            if (message.isEmpty())
+                return Collections.emptyList();
+            return Collections.singletonList(LCC.t("&7Preview: &f" + message));
+        } else
             return Collections.emptyList();
-        return Collections.singletonList(LCC.t("&7Preview: &f" + message));
     }
 
 }

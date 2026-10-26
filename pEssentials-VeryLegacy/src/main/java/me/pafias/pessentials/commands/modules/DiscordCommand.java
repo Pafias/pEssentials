@@ -23,15 +23,22 @@ public class DiscordCommand extends ICommand {
             sender.sendMessage(CC.t("&cThere is no discord link available :("));
             return;
         }
-        Player target;
+        final Player target;
         if (args.length >= 1 && sender.hasPermission("essentials.discord.others"))
             target = plugin.getServer().getPlayer(args[0]);
-        else target = (Player) sender;
+        else if (sender instanceof Player)
+            target = (Player) sender;
+        else {
+            sender.sendMessage(link);
+            return;
+        }
         if (target == null) {
             sender.sendMessage(CC.t("&cPlayer not found!"));
             return;
         }
         ChatUtil.sendClickableMessage(target, link, link);
+        if (target != sender)
+            sender.sendMessage(CC.t("&6Sent the discord link to &d" + target.getName()));
     }
 
     @Override

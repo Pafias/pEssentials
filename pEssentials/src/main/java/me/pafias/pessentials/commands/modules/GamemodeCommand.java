@@ -3,6 +3,9 @@ package me.pafias.pessentials.commands.modules;
 import me.pafias.pessentials.commands.ICommand;
 import me.pafias.pessentials.util.RandomUtils;
 import me.pafias.putils.CC;
+import me.pafias.putils.args.ArgParser;
+import me.pafias.putils.args.Option;
+import me.pafias.putils.args.ParsedArgs;
 import org.bukkit.GameMode;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -13,8 +16,10 @@ import java.util.stream.Stream;
 
 public class GamemodeCommand extends ICommand {
 
+    private static final ArgParser PARSER = new ArgParser(Option.flag('s', "silent", "Don't notify the target"));
+
     public GamemodeCommand() {
-        super("gamemode", "essentials.gamemode", "Gamemode", "/gamemode <gamemode> [player]", "gm");
+        super("gamemode", "essentials.gamemode", "Gamemode", "/gamemode <gamemode> [player] [-s]", "gm");
     }
 
     public final static Map<GameMode, String> gamemodePermissions = new HashMap<>();
@@ -25,9 +30,12 @@ public class GamemodeCommand extends ICommand {
     }
 
     @Override
-    public void commandHandler(CommandSender sender, Command command, String label, String[] args) {
+    public void commandHandler(CommandSender sender, Command command, String label, String[] rawArgs) {
+        final ParsedArgs parsed = PARSER.parse(rawArgs);
+        final String[] args = parsed.toArray();
+        final boolean silent = parsed.has("silent");
         if (args.length == 0) {
-            sender.sendMessage(CC.t("&c/" + label + " <gamemode> [player]"));
+            sender.sendMessage(CC.t("&c/" + label + " <gamemode> [player] [-s]"));
         } else if (args.length == 1) {
             GameMode gamemode = parseGamemode(args[0]);
             if (gamemode == null) {
@@ -54,7 +62,6 @@ public class GamemodeCommand extends ICommand {
                 sender.sendMessage(CC.t("&cYou do not have permission for this gamemode!"));
                 return;
             }
-            final boolean silent = Arrays.asList(args).contains("-s");
             if (args[1].equalsIgnoreCase("@a") || args[1].equalsIgnoreCase("*")) {
                 final GameMode finalGamemode = gamemode;
                 plugin.getServer().getOnlinePlayers().forEach(p -> {
@@ -92,15 +99,17 @@ public class GamemodeCommand extends ICommand {
 
     @Override
     public List<String> tabHandler(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length == 1)
-            return Stream.of(GameMode.values())
-                    .filter(gamemode -> sender.hasPermission(gamemodePermissions.get(gamemode)))
-                    .map(gamemode -> gamemode.name().toLowerCase())
-                    .filter(s -> s.toLowerCase().startsWith(args[0].toLowerCase()))
-                    .toList();
-        else if (args.length == 2 && sender.hasPermission(getPermission() + ".others"))
-            return RandomUtils.tabCompletePlayers(sender, args[1]);
-        else return Collections.emptyList();
+        return PARSER.complete(sender, args, (index, current) -> {
+            if (index == 0)
+                return Stream.of(GameMode.values())
+                        .filter(gamemode -> sender.hasPermission(gamemodePermissions.get(gamemode)))
+                        .map(gamemode -> gamemode.name().toLowerCase())
+                        .filter(s -> s.toLowerCase().startsWith(current.toLowerCase()))
+                        .toList();
+            else if (index == 1 && sender.hasPermission(getPermission() + ".others"))
+                return RandomUtils.tabCompletePlayers(sender, current);
+            else return Collections.emptyList();
+        });
     }
 
 }
