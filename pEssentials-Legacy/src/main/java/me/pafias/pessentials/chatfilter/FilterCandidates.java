@@ -43,7 +43,7 @@ final class FilterCandidates {
         final Set<String> candidates = new LinkedHashSet<>();
 
         for (final String token : tokens) {
-            if (!allowedWords.contains(TextNormalizer.letters(token))) {
+            if (!isAllowed(token, allowedWords)) {
                 addNonBlankVariants(candidates, token);
             }
         }
@@ -82,6 +82,14 @@ final class FilterCandidates {
         }
 
         return new FilterCandidates(candidates, joined);
+    }
+
+    // Plurals of allowed words are fine too ("nigerians")
+    private static boolean isAllowed(String token, Set<String> allowedWords) {
+        final String letters = TextNormalizer.letters(token);
+        return allowedWords.contains(letters)
+                || letters.endsWith("s") && allowedWords.contains(letters.substring(0, letters.length() - 1))
+                || letters.endsWith("es") && allowedWords.contains(letters.substring(0, letters.length() - 2));
     }
 
     private static void addNonBlankVariants(Set<String> candidates, String input) {

@@ -8,6 +8,8 @@ public record BlacklistedWord(
 
     // One stray letter is only tolerated in longer words, short ones would hit too many real words
     private static final int MIN_STRAY_LETTER_WORD_LENGTH = 5;
+    // Shorter words only count at the start or end of a word, as they hide inside too many real ones ("minigame")
+    private static final int MIN_ANYWHERE_WORD_LENGTH = 5;
 
     boolean matches(FilterCandidates candidates) {
         final int strayLetters = matchMode == MatchMode.CONTAINS && normalized.length() >= MIN_STRAY_LETTER_WORD_LENGTH ? 1 : 0;
@@ -15,7 +17,9 @@ public record BlacklistedWord(
         for (final String token : candidates.tokens()) {
             final boolean matches = switch (matchMode) {
                 case EXACT -> LookalikeMatcher.matchesWhole(token, normalized, 0);
-                case CONTAINS -> LookalikeMatcher.contains(token, normalized, strayLetters);
+                case CONTAINS -> normalized.length() >= MIN_ANYWHERE_WORD_LENGTH
+                        ? LookalikeMatcher.contains(token, normalized, strayLetters)
+                        : LookalikeMatcher.containsAtEdge(token, normalized, strayLetters);
             };
             if (matches) {
                 return true;

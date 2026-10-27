@@ -21,6 +21,8 @@ final class LookalikeMatcher {
             'f', List.of("ph")
     );
 
+    private static final String[] SLANG_ENDINGS = {"", "s", "z", "h", "hs", "hz"};
+
     private LookalikeMatcher() {
     }
 
@@ -28,6 +30,28 @@ final class LookalikeMatcher {
         for (int start = 0; start < input.length(); start++) {
             if (matchFrom(input, start, word, 0, strayLetters, false)) {
                 return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Like {@link #contains}, but only where the word starts or ends the input, the end allowing a slang ending ("niggaz").
+     * For short words, which otherwise turn up inside too many real ones, like "niga" in "minigame" and "shenanigan"
+     */
+    static boolean containsAtEdge(String input, String word, int strayLetters) {
+        if (matchFrom(input, 0, word, 0, strayLetters, false)) {
+            return true;
+        }
+        for (final String ending : SLANG_ENDINGS) {
+            if (!input.endsWith(ending)) {
+                continue;
+            }
+            final String stem = input.substring(0, input.length() - ending.length());
+            for (int start = 1; start < stem.length(); start++) {
+                if (matchFrom(stem, start, word, 0, strayLetters, true)) {
+                    return true;
+                }
             }
         }
         return false;
