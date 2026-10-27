@@ -8,14 +8,19 @@ import redis.clients.jedis.Jedis;
 import redis.clients.jedis.JedisPoolAbstract;
 import redis.clients.jedis.Protocol;
 
+import javax.net.ssl.SSLSocketFactory;
+
 /**
  * A Jedis pool that can log in as a Redis 6+ ACL user. Jedis 3.1, the last version that runs on Java 7,
  * only knows how to send a password.
  */
 final class AuthenticatingJedisPool extends JedisPoolAbstract {
 
-    AuthenticatingJedisPool(String host, int port, int timeoutMillis, String username, String password) {
-        super(new GenericObjectPoolConfig(), new Factory(host, port, timeoutMillis, username, password));
+    /**
+     * @param socketFactory for connecting over TLS, or null to connect without it
+     */
+    AuthenticatingJedisPool(String host, int port, int timeoutMillis, String username, String password, SSLSocketFactory socketFactory) {
+        super(new GenericObjectPoolConfig(), new Factory(host, port, timeoutMillis, username, password, socketFactory));
     }
 
     @Override
@@ -33,18 +38,21 @@ final class AuthenticatingJedisPool extends JedisPoolAbstract {
         private final int timeoutMillis;
         private final String username;
         private final String password;
+        private final SSLSocketFactory socketFactory;
 
-        private Factory(String host, int port, int timeoutMillis, String username, String password) {
+        private Factory(String host, int port, int timeoutMillis, String username, String password, SSLSocketFactory socketFactory) {
             this.host = host;
             this.port = port;
             this.timeoutMillis = timeoutMillis;
             this.username = username;
             this.password = password;
+            this.socketFactory = socketFactory;
         }
 
         @Override
         public PooledObject<Jedis> makeObject() {
-            final Jedis jedis = new Jedis(host, port, timeoutMillis);
+            final Jedis jedis = new Jedis(host, port, timeoutMillis, socketFactory != null, socketFactory,
+                    socketFactory != null ? RedisTls.parameters() : null, null);
             try {
                 jedis.connect();
                 if (username != null)

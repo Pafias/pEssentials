@@ -12,6 +12,8 @@ import redis.clients.jedis.Jedis;
 import redis.clients.jedis.Pipeline;
 import redis.clients.jedis.Response;
 
+import javax.net.ssl.SSLSocketFactory;
+import java.io.File;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -82,8 +84,16 @@ public class RedisStore implements Listener {
 
         final String host = config.getString("host", "localhost");
         final int port = config.getInt("port", 6379);
+        final boolean tls = config.getBoolean("tls");
+        final SSLSocketFactory socketFactory;
+        try {
+            socketFactory = tls ? RedisTls.socketFactory(caCert(plugin, config)) : null;
+        } catch (Exception exception) {
+            logger.warning("Couldn't set up TLS for Redis, continuing without Redis: " + reason(exception));
+            return;
+        }
         final AuthenticatingJedisPool pool = new AuthenticatingJedisPool(host, port, TIMEOUT_MILLIS,
-                blankToNull(config.getString("username")), blankToNull(config.getString("password")));
+                blankToNull(config.getString("username")), blankToNull(config.getString("password")), socketFactory);
         try (Jedis jedis = pool.getResource()) {
             jedis.ping();
         } catch (Exception exception) {
@@ -100,7 +110,7 @@ public class RedisStore implements Listener {
             }
         });
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
-        logger.info("Connected to Redis at " + host + ":" + port);
+        logger.info("Connected to Redis at " + host + ":" + port + (tls ? " over TLS" : ""));
     }
 
     public boolean isEnabled() {
@@ -260,6 +270,13 @@ public class RedisStore implements Listener {
         while (exception.getCause() != null)
             exception = exception.getCause();
         return exception.getMessage();
+    }
+
+    private static File caCert(pEssentials plugin, ConfigurationSection config) {
+        final String path = blankToNull(config.getString("tls_ca_cert"));
+        if (path == null) return null;
+        final File file = new File(path);
+        return file.isAbsolute() ? file : new File(plugin.getDataFolder(), path);
     }
 
     private static String blankToNull(String value) {

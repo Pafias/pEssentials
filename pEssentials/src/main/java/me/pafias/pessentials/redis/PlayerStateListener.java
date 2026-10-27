@@ -3,6 +3,7 @@ package me.pafias.pessentials.redis;
 import me.pafias.pessentials.listeners.BadPeopleListener;
 import me.pafias.pessentials.objects.User;
 import me.pafias.pessentials.pEssentials;
+import me.pafias.pessentials.util.JoinReminder;
 import me.pafias.putils.CC;
 import me.pafias.putils.Tasks;
 import org.bukkit.entity.Player;
@@ -67,7 +68,7 @@ public class PlayerStateListener implements Listener {
         if (!state.vanished()) return;
         if (player.hasPermission("essentials.vanish")) {
             plugin.getSM().getVanishManager().vanish(player, true);
-            player.sendMessage(CC.t("&6You are still vanished."));
+            JoinReminder.send(player, CC.t("&6You are still vanished."));
         } else {
             plugin.getSM().getRedisStore().setFlag(player.getUniqueId(), RedisStore.Flag.VANISHED, false);
         }
@@ -82,7 +83,7 @@ public class PlayerStateListener implements Listener {
         // Not when they're still frozen from earlier in this server's session, FreezeManager puts that back itself
         if (state.frozen() && user.getFreezeTask() == null) {
             user.setFrozen(true);
-            player.sendMessage(CC.t("&cYou are still frozen. Do not log out."));
+            JoinReminder.send(player, CC.t("&cYou are still frozen. Do not log out."));
         }
 
         if (state.staffchat())
@@ -99,7 +100,7 @@ public class PlayerStateListener implements Listener {
         // Someone who lost the permission while they were offline doesn't get the toggle back, and it's forgotten
         if (player.hasPermission(permission)) {
             setter.accept(true);
-            player.sendMessage(CC.t(reminder));
+            JoinReminder.send(player, CC.t(reminder));
         } else {
             setter.accept(false);
         }

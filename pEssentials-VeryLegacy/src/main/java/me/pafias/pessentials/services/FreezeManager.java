@@ -2,6 +2,7 @@ package me.pafias.pessentials.services;
 
 import me.pafias.pessentials.pEssentials;
 import me.pafias.pessentials.util.CC;
+import me.pafias.pessentials.util.JoinReminder;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -42,7 +43,7 @@ public class FreezeManager implements Listener {
     @EventHandler(priority = EventPriority.LOW)
     public void onJoin(PlayerJoinEvent event) {
         if (frozen.contains(event.getPlayer().getUniqueId()))
-            event.getPlayer().sendMessage(CC.t("&cYou are still frozen. Do not log out."));
+            JoinReminder.send(event.getPlayer(), CC.t("&cYou are still frozen. Do not log out."));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)

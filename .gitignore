@@ -1,2 +1,8 @@
 .idea
 .repo
+
+# Local test servers
+run/
+
+# Maven build output
+target/

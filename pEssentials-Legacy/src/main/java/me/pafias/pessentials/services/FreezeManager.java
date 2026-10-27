@@ -2,6 +2,7 @@ package me.pafias.pessentials.services;
 
 import me.pafias.pessentials.objects.User;
 import me.pafias.pessentials.pEssentials;
+import me.pafias.pessentials.util.JoinReminder;
 import me.pafias.putils.LCC;
 import me.pafias.putils.builders.LegacyItemBuilder;
 import org.bukkit.Bukkit;
@@ -54,7 +55,7 @@ public class FreezeManager implements Listener {
         // Already frozen again if Redis restored them first
         if (user == null || user.getFreezeTask() != null) return;
         user.setFrozen(true);
-        event.getPlayer().sendMessage(LCC.t("&cYou are still frozen. Do not log out."));
+        JoinReminder.send(event.getPlayer(), LCC.t("&cYou are still frozen. Do not log out."));
     }
 
     // NORMAL, as the user is removed at HIGH

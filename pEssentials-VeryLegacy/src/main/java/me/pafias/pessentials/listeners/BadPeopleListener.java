@@ -8,6 +8,7 @@ import me.pafias.pessentials.objects.User;
 import me.pafias.pessentials.pEssentials;
 import me.pafias.pessentials.util.CC;
 import me.pafias.pessentials.util.ChatUtil;
+import me.pafias.pessentials.util.JoinReminder;
 import me.pafias.pessentials.util.RandomUtils;
 import me.pafias.pessentials.util.Tasks;
 import org.bukkit.Bukkit;
@@ -127,7 +128,7 @@ public class BadPeopleListener implements Listener {
         final long remaining = mutedUntil - System.currentTimeMillis();
         if (remaining <= 0) return;
         filterMutes.put(player.getUniqueId(), mutedUntil);
-        player.sendMessage(CC.t("&cYou are still muted for another " + formatDuration(remaining) + "."));
+        JoinReminder.send(player, CC.t("&cYou are still muted for another " + formatDuration(remaining) + "."));
     }
 
     private long remainingMute(UUID uuid) {

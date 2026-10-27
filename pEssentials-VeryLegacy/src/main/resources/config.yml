@@ -101,3 +101,9 @@ redis:
   # Leave blank if your Redis has no authentication. The username is only needed for Redis 6+ ACL users
   username: ''
   password: ''
+  # Encrypts the connection. Redis must have TLS turned on (tls-port, and port above should be that), with tls-auth-clients set to no,
+  # as the plugin doesn't send a client certificate. Its certificate must name the host above (a DNS or IP subject alternative name)
+  tls: false
+  # The certificate (PEM) of the CA that signed Redis' certificate, relative to the plugin folder.
+  # Leave blank if it's signed by a public CA, like Let's Encrypt
+  tls_ca_cert: ''
