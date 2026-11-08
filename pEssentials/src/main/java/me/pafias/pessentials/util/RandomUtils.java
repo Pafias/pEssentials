@@ -53,4 +53,13 @@ public class RandomUtils {
         }
     }
 
+    public static boolean classExists(String name) {
+        try {
+            Class.forName(name);
+            return true;
+        } catch (ClassNotFoundException ex) {
+            return false;
+        }
+    }
+
 }

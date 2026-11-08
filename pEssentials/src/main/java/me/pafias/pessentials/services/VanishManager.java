@@ -1,12 +1,14 @@
 package me.pafias.pessentials.services;
 
-import com.destroystokyo.paper.event.server.PaperServerListPingEvent;
 import lombok.Getter;
 import me.pafias.pessentials.events.PlayerUnvanishedEvent;
 import me.pafias.pessentials.events.PlayerVanishedEvent;
+import me.pafias.pessentials.listeners.LegacyVanishPingListener;
 import me.pafias.pessentials.listeners.VanishPacketListener;
+import me.pafias.pessentials.listeners.VanishPingListener;
 import me.pafias.pessentials.pEssentials;
 import me.pafias.pessentials.redis.RedisStore;
+import me.pafias.pessentials.util.RandomUtils;
 import me.pafias.putils.CC;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -33,7 +35,14 @@ public class VanishManager implements Listener {
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         if (plugin.getServer().getPluginManager().isPluginEnabled("packetevents"))
             vanishPacketListener = new VanishPacketListener(this);
-        else vanishPacketListener = null;
+        else {
+            vanishPacketListener = null;
+            // Without packetevents the server list is cleaned up through the ping event instead
+            if (RandomUtils.classExists("com.destroystokyo.paper.event.server.PaperServerListPingEvent$ListedPlayerInfo"))
+                plugin.getServer().getPluginManager().registerEvents(new VanishPingListener(vanishedPlayers), plugin);
+            else if (RandomUtils.classExists("com.destroystokyo.paper.event.server.PaperServerListPingEvent"))
+                plugin.getServer().getPluginManager().registerEvents(new LegacyVanishPingListener(vanishedPlayers), plugin);
+        }
     }
 
     // Concurrent, as server list pings read this from the network thread
@@ -100,17 +109,9 @@ public class VanishManager implements Listener {
         }
     }
 
-    // Without packetevents the server list is cleaned up here instead
-    @EventHandler
-    public void onPing(PaperServerListPingEvent event) {
-        if (vanishPacketListener != null || vanishedPlayers.isEmpty()) return;
-        event.getListedPlayers().removeIf(listed -> vanishedPlayers.contains(listed.id()));
-        event.setNumPlayers(Math.max(0, event.getNumPlayers() - vanishedPlayers.size()));
-    }
-
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        // Not unvanished, that would show them to everyone right before they leave.
+        // No unvanishing here, that would show them to everyone right before they leave.
         // The server forgets who they were hidden from by itself once they're gone
         if (isVanished(event.getPlayer()))
             forget(event.getPlayer());
@@ -122,7 +123,6 @@ public class VanishManager implements Listener {
     }
 
     public void shutdown() {
-        // A copy, as unvanishing removes players from the set
         for (UUID vanished : Set.copyOf(vanishedPlayers)) {
             final Player player = Bukkit.getPlayer(vanished);
             if (player == null) continue;
