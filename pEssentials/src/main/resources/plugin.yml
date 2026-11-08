@@ -12,6 +12,8 @@ commands:
     aliases: [ e ]
   itemdisplay:
     aliases: [ idisplay ]
+  textdisplay:
+    aliases: [ tdisplay ]
   sound:
   nightvision:
     aliases: [ nv ]
