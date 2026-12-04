@@ -85,6 +85,11 @@ public final class pEssentials extends JavaPlugin {
         } catch (Throwable t) {
             t.printStackTrace();
         }
+        try {
+            servicesManager.getFreezeManager().shutdown();
+        } catch (Throwable t) {
+            t.printStackTrace();
+        }
         if (getServer().getPluginManager().getPlugin("PlaceholderAPI") != null)
             servicesManager.getPapiExpansion().unregister();
         // Last, so it can finish saving whatever changed before the shutdown

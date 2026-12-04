@@ -124,9 +124,9 @@ public class User {
     public void setFrozen(boolean frozen) {
         redisStore.setFlag(getName(), RedisStore.Flag.FROZEN, frozen);
         if (frozen)
-            pEssentials.get().getSM().getFreezeManager().getFrozenUsers().add(player.getUniqueId());
+            pEssentials.get().getSM().getFreezeManager().applyFrozen(player);
         else
-            pEssentials.get().getSM().getFreezeManager().getFrozenUsers().remove(player.getUniqueId());
+            pEssentials.get().getSM().getFreezeManager().removeFrozen(player);
     }
 
 }

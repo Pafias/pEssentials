@@ -9,10 +9,13 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -31,6 +34,8 @@ public class FreezeManager implements Listener {
 
     private final Set<UUID> frozen = new HashSet<>();
     private final Map<UUID, ItemStack> helmetCache = new HashMap<>();
+    // Players we let fly so they don't get kicked for floating, as opposed to ones who could already
+    private final Set<UUID> grantedFlight = new HashSet<>();
 
     public Set<UUID> getFrozenUsers() {
         return frozen;
@@ -45,6 +50,30 @@ public class FreezeManager implements Listener {
                 && from.getBlockZ() == to.getBlockZ()) return;
         if (!frozen.contains(event.getPlayer().getUniqueId())) return;
         event.setTo(from);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDamage(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof Player)) return;
+        final Player victim = (Player) event.getEntity();
+        final Player attacker = getAttacker(event.getDamager());
+        if (attacker == null || attacker == victim) return;
+        if (frozen.contains(attacker.getUniqueId())) {
+            event.setCancelled(true);
+            attacker.sendMessage(LCC.t("&cYou can't attack while frozen."));
+        } else if (frozen.contains(victim.getUniqueId())) {
+            event.setCancelled(true);
+            attacker.sendMessage(LCC.t("&cYou can't attack a frozen player."));
+        }
+    }
+
+    private static Player getAttacker(Entity damager) {
+        if (damager instanceof Player) return (Player) damager;
+        if (damager instanceof Projectile) {
+            final Object shooter = ((Projectile) damager).getShooter();
+            if (shooter instanceof Player) return (Player) shooter;
+        }
+        return null;
     }
 
     // NORMAL, after the user is created at LOW
@@ -70,17 +99,34 @@ public class FreezeManager implements Listener {
             plugin.getServer().broadcastMessage(LCC.tf("&d&l%s &c&llogged out while frozen.", user.getName()));
             // Give their real helmet back before they're saved, the ice goes back on if they're frozen again when they rejoin
             removeHelmet(event.getPlayer());
+            // Flight is saved with the player, so it'd stick if they logged out frozen
+            removeFlight(event.getPlayer());
         }
     }
 
     public void applyFrozen(Player player) {
         frozen.add(player.getUniqueId());
         applyHelmet(player);
+        applyFlight(player);
     }
 
     public void removeFrozen(Player player) {
         frozen.remove(player.getUniqueId());
         removeHelmet(player);
+        removeFlight(player);
+    }
+
+    // Frozen players can be stuck in the air, which would otherwise get them kicked for flying
+    private void applyFlight(Player player) {
+        if (player.getAllowFlight()) return;
+        grantedFlight.add(player.getUniqueId());
+        player.setAllowFlight(true);
+    }
+
+    private void removeFlight(Player player) {
+        // Also stops them flying, so they drop if they were in the air
+        if (grantedFlight.remove(player.getUniqueId()))
+            player.setAllowFlight(false);
     }
 
     private static final ItemStack ICE = createIce();
