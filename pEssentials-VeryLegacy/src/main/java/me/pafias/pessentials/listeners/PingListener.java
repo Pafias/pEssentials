@@ -22,6 +22,9 @@ public class PingListener implements Listener {
                                 Tasks.runSync(new BukkitRunnable() {
                                     @Override
                                     public void run() {
+                                        // Checked on the main thread since that's where the frozen set changes
+                                        if (plugin.getSM().getFreezeManager().getFrozenUsers().contains(p.getUniqueId()))
+                                            return;
                                         p.kickPlayer(CC.tf("&cYour ping is too high. (%dms)", ping));
                                     }
                                 });

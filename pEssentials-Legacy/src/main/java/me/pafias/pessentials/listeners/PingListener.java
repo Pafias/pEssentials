@@ -18,6 +18,9 @@ public class PingListener implements Listener {
                         int ping = Reflection.getPing(p);
                         if (ping > threshold)
                             Tasks.runSync(() -> {
+                                // Checked on the main thread since that's where the frozen set changes
+                                if (plugin.getSM().getFreezeManager().getFrozenUsers().contains(p.getUniqueId()))
+                                    return;
                                 p.kickPlayer(LCC.tf("&cYour ping is too high. (%dms)", ping));
                             });
                     }
