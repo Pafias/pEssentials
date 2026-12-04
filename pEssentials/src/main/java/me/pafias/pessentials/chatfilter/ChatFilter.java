@@ -1,5 +1,6 @@
 package me.pafias.pessentials.chatfilter;
 
+import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 
 import java.util.ArrayList;
@@ -33,7 +34,7 @@ public class ChatFilter {
      * @return the first blacklisted word found in the message, or null if it's clean
      */
     public BlacklistedWord findBlacklistedWord(String message) {
-        final FilterCandidates candidates = FilterCandidates.of(message, allowedWords);
+        final FilterCandidates candidates = FilterCandidates.of(message, allowedWords, name -> Bukkit.getPlayerExact(name) != null);
 
         for (final BlacklistedWord word : blacklistedWords) {
             if (word.matches(candidates)) {

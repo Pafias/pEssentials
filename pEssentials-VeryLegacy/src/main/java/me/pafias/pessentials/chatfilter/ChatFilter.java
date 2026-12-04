@@ -1,5 +1,6 @@
 package me.pafias.pessentials.chatfilter;
 
+import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 
 import java.util.ArrayList;
@@ -12,6 +13,13 @@ import java.util.Set;
 import java.util.logging.Logger;
 
 public class ChatFilter {
+
+    private static final FilterCandidates.NameLookup ONLINE_PLAYERS = new FilterCandidates.NameLookup() {
+        @Override
+        public boolean isPlayerName(String name) {
+            return Bukkit.getPlayerExact(name) != null;
+        }
+    };
 
     private final Logger logger;
     private final List<BlacklistedWord> blacklistedWords;
@@ -36,7 +44,7 @@ public class ChatFilter {
      * @return the first blacklisted word found in the message, or null if it's clean
      */
     public BlacklistedWord findBlacklistedWord(String message) {
-        final FilterCandidates candidates = FilterCandidates.of(message, allowedWords);
+        final FilterCandidates candidates = FilterCandidates.of(message, allowedWords, ONLINE_PLAYERS);
 
         for (final BlacklistedWord word : blacklistedWords) {
             if (word.matches(candidates)) {

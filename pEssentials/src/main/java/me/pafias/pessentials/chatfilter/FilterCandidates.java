@@ -3,6 +3,8 @@ package me.pafias.pessentials.chatfilter;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 /**
  * @param tokens variants of each word on its own, plus runs of tiny fragments like "n i g g a"
@@ -15,8 +17,10 @@ record FilterCandidates(
 
     // How many neighbouring words get glued together to catch "n4 gger" style splits
     private static final int MAX_JOINED_TOKENS = 3;
+    private static final Pattern EDGE_PUNCTUATION = Pattern.compile("^[^a-z0-9_]+|[^a-z0-9_]+$");
+    private static final Pattern VALID_NAME = Pattern.compile("[a-z0-9_]{3,16}");
 
-    static FilterCandidates of(String input, Set<String> allowedWords) {
+    static FilterCandidates of(String input, Set<String> allowedWords, Predicate<String> isPlayerName) {
         if (input == null || input.isBlank()) {
             return new FilterCandidates(Set.of(), Set.of());
         }
@@ -26,21 +30,27 @@ record FilterCandidates(
                 .trim()
                 .split("\\s+");
 
+        // Player names are let through as-is, so people can mention someone whose name looks like a blocked word
+        final boolean[] names = new boolean[tokens.length];
+        for (int i = 0; i < tokens.length; i++)
+            names[i] = isPlayerName(tokens[i], isPlayerName);
+
         final Set<String> candidates = new LinkedHashSet<>();
 
-        for (final String token : tokens) {
-            if (!isAllowed(token, allowedWords)) {
-                addNonBlankVariants(candidates, token);
+        for (int i = 0; i < tokens.length; i++) {
+            if (!names[i] && !isAllowed(tokens[i], allowedWords)) {
+                addNonBlankVariants(candidates, tokens[i]);
             }
         }
 
         final StringBuilder fragmentedRun = new StringBuilder();
         int fragmentedTokenCount = 0;
 
-        for (final String token : tokens) {
+        for (int i = 0; i < tokens.length; i++) {
+            final String token = tokens[i];
             final String cleanedToken = TextNormalizer.normalize(token);
 
-            if (!cleanedToken.isBlank() && cleanedToken.length() <= 2) {
+            if (!names[i] && !cleanedToken.isBlank() && cleanedToken.length() <= 2) {
                 fragmentedRun.append(token);
                 fragmentedTokenCount++;
                 continue;
@@ -67,15 +77,25 @@ record FilterCandidates(
         final Set<String> joined = new LinkedHashSet<>();
 
         for (int start = 0; start < tokens.length; start++) {
+            if (names[start]) continue;
             final StringBuilder glued = new StringBuilder(tokens[start]);
 
-            for (int end = start + 1; end < tokens.length && end < start + MAX_JOINED_TOKENS; end++) {
+            for (int end = start + 1; end < tokens.length && end < start + MAX_JOINED_TOKENS && !names[end]; end++) {
                 glued.append(tokens[end]);
                 addNonBlankVariants(joined, glued.toString());
             }
         }
 
         return new FilterCandidates(candidates, joined);
+    }
+
+    // Ignores surrounding punctuation and a possessive, so "@r4tard3d," and "r4tard3d's" count too
+    private static boolean isPlayerName(String token, Predicate<String> isPlayerName) {
+        final String trimmed = EDGE_PUNCTUATION.matcher(token).replaceAll("");
+        final String name = trimmed.endsWith("'s") || trimmed.endsWith("\u2019s")
+                ? trimmed.substring(0, trimmed.length() - 2)
+                : trimmed;
+        return VALID_NAME.matcher(name).matches() && isPlayerName.test(name);
     }
 
     // Plurals of allowed words are fine too ("nigerians")
