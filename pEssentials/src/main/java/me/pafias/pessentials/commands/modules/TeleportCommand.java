@@ -45,6 +45,10 @@ public class TeleportCommand extends ICommand {
                 sender.sendMessage(CC.t("&cPlayer not found!"));
                 return;
             }
+            if (player1.getPlayer() != sender && !canMoveOthers(sender)) {
+                sender.sendMessage(CC.t("&cYou do not have permission to teleport other players!"));
+                return;
+            }
             player1.getPlayer().teleport(player2.getPlayer());
             sender.sendMessage(CC.t("&6Teleported &d" + player1.getName() + " &6to &d" + player2.getName()));
         } else if (args.length <= 5) {
@@ -63,6 +67,10 @@ public class TeleportCommand extends ICommand {
                     sender.sendMessage(CC.t("&cPlayer not found!"));
                     return;
                 }
+            }
+            if (target != sender && !canMoveOthers(sender)) {
+                sender.sendMessage(CC.t("&cYou do not have permission to teleport other players!"));
+                return;
             }
             final int offset = self ? 0 : 1;
             final Location from = target.getLocation();
@@ -91,6 +99,13 @@ public class TeleportCommand extends ICommand {
                 sender.sendMessage(CC.t("&6Teleported &d" + target.getName() + " &6to &d" + where));
         } else
             sender.sendMessage(CC.t("&c/" + label + " <player> [player] &7or &c/" + label + " [player] <x> <y> <z> [world]"));
+    }
+
+    /**
+     * Moving someone other than yourself is what /tphere does, so it needs the same permission.
+     */
+    private static boolean canMoveOthers(CommandSender sender) {
+        return sender.hasPermission("essentials.tphere");
     }
 
     private static boolean isCoordinate(String arg) {
