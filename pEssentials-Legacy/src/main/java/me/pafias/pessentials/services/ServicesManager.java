@@ -17,6 +17,7 @@ public class ServicesManager {
         vanishManager = new VanishManager(plugin);
         freezeManager = new FreezeManager(plugin);
         afkManager = new AfkManager(plugin);
+        chatManager = new ChatManager(plugin);
         if (plugin.getServer().getPluginManager().getPlugin("PlaceholderAPI") != null)
             papiExpansion = new PAPIExpansion(plugin);
     }
@@ -62,6 +63,7 @@ public class ServicesManager {
     private final VanishManager vanishManager;
     private final FreezeManager freezeManager;
     private final AfkManager afkManager;
+    private final ChatManager chatManager;
     private final CommandManager commandManager;
 
 }

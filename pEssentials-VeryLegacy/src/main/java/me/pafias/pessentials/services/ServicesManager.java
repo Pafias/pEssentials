@@ -18,6 +18,7 @@ public class ServicesManager {
         vanishManager = new VanishManager(plugin);
         freezeManager = new FreezeManager(plugin);
         afkManager = new AfkManager(plugin);
+        chatManager = new ChatManager(plugin);
         if (plugin.getServer().getPluginManager().isPluginEnabled("PlaceholderAPI"))
             papiExpansion = new PAPIExpansion(userManager);
         // PacketManager is built on ProtocolLib, there's no packetevents for 1.6.4
@@ -31,6 +32,7 @@ public class ServicesManager {
     private final VanishManager vanishManager;
     private final FreezeManager freezeManager;
     private final AfkManager afkManager;
+    private final ChatManager chatManager;
     private final CommandManager commandManager;
     private PacketManager packetManager;
 

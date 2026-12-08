@@ -86,6 +86,7 @@ commands:
   repair:
     aliases: [ fix ]
   afk:
+  chat:
 permissions:
   essentials.ping.others:
     default: true
@@ -175,3 +176,11 @@ permissions:
     description: Give items to someone else.
     children:
       essentials.item: true
+  essentials.chat:
+    default: op
+    description: Mute, clear and slow down the chat.
+    children:
+      essentials.chat.bypass: true
+  essentials.chat.bypass:
+    default: op
+    description: Chat while chat is muted, skip slow mode, and keep your chat when it's cleared.
