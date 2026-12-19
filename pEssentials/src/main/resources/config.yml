@@ -38,7 +38,7 @@ discord_link: ''
 disabled_commands: [ ]
 
 # Redis, to remember things like who is vanished, frozen, muted or blocked across relogs and servers.
-# Without it, all of that is forgotten when a player logs out.
+# Without it, all of that is forgotten when a player logs out, except who they blocked or ignored, which is then saved on this server only.
 redis:
   enabled: false
   host: 'localhost'
@@ -110,8 +110,6 @@ bad_people_filter:
       mute_seconds: 300
       # Commands muted players can't use either, so they can't just switch to private messages
       blocked_commands: [ msg, tell, t, w, whisper, message, r, reply, me ]
-      # Shown to a muted player who keeps trying to say blocked words
-      muted_bypass_message: '&cYou are muted, and trying to get around the filter won''t help you.'
 identity:
   # Whether to disallow "known" players: players who have joined the server before.
   disallow_known_players: false

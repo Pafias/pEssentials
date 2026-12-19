@@ -63,8 +63,6 @@ public class BadPeopleListener implements Listener {
                 .stream()
                 .map(command -> command.toLowerCase(Locale.ROOT))
                 .collect(Collectors.toUnmodifiableSet());
-        mutedBypassMessage = config.getString("chat_filter.auto_mute.muted_bypass_message",
-                "&cYou are muted, and trying to get around the filter won't help you.");
     }
 
     private final boolean usernameCheck;
@@ -83,7 +81,6 @@ public class BadPeopleListener implements Listener {
     private final int autoMuteAttempts;
     private final long autoMuteWindow, autoMuteDuration;
     private final Set<String> autoMuteBlockedCommands;
-    private final String mutedBypassMessage;
 
     // Chat events are async, so these need to be thread safe
     private final Map<UUID, Deque<Long>> filterAttempts = new ConcurrentHashMap<>();
@@ -105,7 +102,7 @@ public class BadPeopleListener implements Listener {
         if (remaining <= 0) return;
         event.setCancelled(true);
 
-        // Still trying blocked words while muted gets the pointed message instead of the timer
+        // Still trying blocked words while muted crashes their game instead of showing the timer
         final String original = PlainTextComponentSerializer.plainText().serialize(event.message());
         if (chatFilter.findBlacklistedWord(original) != null)
             RandomUtils.crash(player);

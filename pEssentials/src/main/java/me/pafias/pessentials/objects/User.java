@@ -11,13 +11,17 @@ import me.pafias.putils.CC;
 import me.pafias.putils.Tasks;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 public class User implements Messageable {
 
@@ -49,6 +53,10 @@ public class User implements Messageable {
     @Getter
     private boolean blockingPMs;
 
+    // Where the lists are kept when Redis is off
+    private static final NamespacedKey BLOCKING_KEY = new NamespacedKey(pEssentials.get(), "blocking");
+    private static final NamespacedKey IGNORING_KEY = new NamespacedKey(pEssentials.get(), "ignoring");
+
     // Concurrent, as chat reads these from the async chat thread
     private final Set<UUID> blocking = ConcurrentHashMap.newKeySet();
 
@@ -62,6 +70,9 @@ public class User implements Messageable {
         this.uuid = player.getUniqueId();
 
         profile = player.getPlayerProfile();
+
+        loadLocalList(BLOCKING_KEY, RedisStore.PlayerList.BLOCKING, blocking);
+        loadLocalList(IGNORING_KEY, RedisStore.PlayerList.IGNORING, ignoring);
     }
 
     public UUID getUUID() {
@@ -192,11 +203,13 @@ public class User implements Messageable {
             redisStore.removeFromList(this.uuid, RedisStore.PlayerList.IGNORING, uuid);
         blocking.add(uuid);
         redisStore.addToList(this.uuid, RedisStore.PlayerList.BLOCKING, uuid);
+        saveLocalLists();
     }
 
     public void removeBlocking(UUID uuid) {
         blocking.remove(uuid);
         redisStore.removeFromList(this.uuid, RedisStore.PlayerList.BLOCKING, uuid);
+        saveLocalLists();
     }
 
     @Unmodifiable
@@ -210,11 +223,43 @@ public class User implements Messageable {
             redisStore.removeFromList(this.uuid, RedisStore.PlayerList.BLOCKING, uuid);
         ignoring.add(uuid);
         redisStore.addToList(this.uuid, RedisStore.PlayerList.IGNORING, uuid);
+        saveLocalLists();
     }
 
     public void removeIgnoring(UUID uuid) {
         ignoring.remove(uuid);
         redisStore.removeFromList(this.uuid, RedisStore.PlayerList.IGNORING, uuid);
+        saveLocalLists();
+    }
+
+    /**
+     * Reads a list saved in the player's own data. With Redis on it's moved there,
+     * so lists from before Redis was turned on (or existed) aren't lost.
+     */
+    private void loadLocalList(NamespacedKey key, RedisStore.PlayerList list, Set<UUID> target) {
+        final PersistentDataContainer data = player.getPersistentDataContainer();
+        final String saved = data.get(key, PersistentDataType.STRING);
+        if (saved == null || saved.isBlank()) return;
+        for (final String id : saved.split(","))
+            target.add(UUID.fromString(id));
+        if (redisStore.isEnabled()) {
+            target.forEach(id -> redisStore.addToList(uuid, list, id));
+            data.remove(key);
+        }
+    }
+
+    private void saveLocalLists() {
+        if (redisStore.isEnabled()) return;
+        saveLocalList(BLOCKING_KEY, blocking);
+        saveLocalList(IGNORING_KEY, ignoring);
+    }
+
+    private void saveLocalList(NamespacedKey key, Set<UUID> list) {
+        final PersistentDataContainer data = player.getPersistentDataContainer();
+        if (list.isEmpty())
+            data.remove(key);
+        else
+            data.set(key, PersistentDataType.STRING, list.stream().map(UUID::toString).collect(Collectors.joining(",")));
     }
 
     public void setInStaffchat(boolean inStaffchat) {
