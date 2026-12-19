@@ -65,17 +65,20 @@ public class AutoUpdaterTask extends BukkitRunnable {
                     }
 
                     // A different size doesn't mean newer, e.g. a dev build, so check the version too
-                    final String currentVersion = plugin.getDescription().getVersion();
+                    // The version of the jar in the plugins folder, not the one running: older updaters replaced
+                    // Paper's remapped copy instead, so an outdated jar can still be in the plugins folder
+                    final String jarVersion = readVersion(jarFileOnPluginFolder);
+                    final String currentVersion = jarVersion != null ? jarVersion : plugin.getDescription().getVersion();
                     final String latestVersion = readVersion(tempJarFile);
                     if (latestVersion == null || compareVersions(latestVersion, currentVersion) <= 0) {
                         Files.deleteIfExists(tempJarFile.toPath());
                         if (latestVersion == null)
                             plugin.getLogger().warning("Failed to check for updates. Couldn't read the version of the latest release.");
                         else if (compareVersions(latestVersion, currentVersion) < 0)
-                            plugin.getLogger().info("You are running " + currentVersion + ", which is newer than the latest release (" + latestVersion + "). Not updating.");
+                            plugin.getLogger().info("You have " + currentVersion + ", which is newer than the latest release (" + latestVersion + "). Not updating.");
                         return;
                     }
-                    plugin.getLogger().info("Downloaded update " + latestVersion + " (currently running " + currentVersion + ").");
+                    plugin.getLogger().info("Downloaded update " + latestVersion + " (currently installed: " + currentVersion + ").");
 
                     plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
                         try {

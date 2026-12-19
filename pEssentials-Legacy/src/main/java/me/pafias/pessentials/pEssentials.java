@@ -85,17 +85,20 @@ public final class pEssentials extends JavaPlugin {
             servicesManager.onDisable();
     }
 
+    /**
+     * The Minecraft version without the leading "1.", so 12.2 for 1.12.2. Versions since 26.1 don't have one, so those are 26.1 and up.
+     */
     public double parseVersion() {
+        String version;
         try {
-            String version = getServer().getMinecraftVersion(); // 1.12.2
-            String[] var = version.split("\\.", 2); // [1, 12.2]
-            return Double.parseDouble(var[1]); // 12.2
+            version = getServer().getMinecraftVersion(); // 1.12.2
         } catch (Throwable t) {
-            String version = getServer().getBukkitVersion(); // 1.12.2-R0.1-SNAPSHOT
-            String[] var = version.split("\\.", 2); // [1, 12.2-R0.1-SNAPSHOT]
-            String[] var2 = var[1].split("-"); // [12.2, R0.1, SNAPSHOT]
-            return Double.parseDouble(var2[0]); // 12.2
+            version = getServer().getBukkitVersion().split("-")[0]; // 1.12.2-R0.1-SNAPSHOT
         }
+        final String[] parts = version.split("\\."); // [1, 12, 2]
+        if (!parts[0].equals("1"))
+            return Double.parseDouble(parts[0] + "." + parts[1]); // 26.1
+        return Double.parseDouble(parts[1] + (parts.length > 2 ? "." + parts[2] : "")); // 12.2
     }
 
 }
